@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Removes what install.sh installed. Keeps ~/.config/ascii-reef/ (settings and idle.conf).
+# Removes what install.sh installed. Keeps ~/.config/ascii-deep-space/ (settings and idle.conf).
 set -u
 
 BIN_DIR="$HOME/.local/bin"
-DATA_DIR="$HOME/.local/share/ascii-reef"
+DATA_DIR="$HOME/.local/share/ascii-deep-space"
 APPS_DIR="$HOME/.local/share/applications"
 UNIT_DIR="$HOME/.config/systemd/user"
-UNIT_NAME="ascii-reef-idle.service"
+UNIT_NAME="ascii-deep-space-idle.service"
 
 systemctl --user disable --now "$UNIT_NAME" 2>/dev/null || true
 
-rm -f "$BIN_DIR/ascii-reef" \
-      "$BIN_DIR/ascii-reef-idle" \
+rm -f "$BIN_DIR/ascii-deep-space" \
+      "$BIN_DIR/ascii-deep-space-idle" \
       "$DATA_DIR/ambient.m4a" \
       "$DATA_DIR/icon.png" \
-      "$APPS_DIR/ascii-reef.desktop" \
+      "$APPS_DIR/ascii-deep-space.desktop" \
       "$UNIT_DIR/$UNIT_NAME"
 rmdir "$DATA_DIR" 2>/dev/null || true
 
@@ -24,5 +24,5 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APPS_DIR" 2>/dev/null || true
 fi
 
-echo "ASCII Reef removed."
-echo "Kept: $HOME/.config/ascii-reef/ (settings.json and idle.conf). Delete it by hand if you want."
+echo "ASCII Deep Space removed."
+echo "Kept: $HOME/.config/ascii-deep-space/ (settings.json and idle.conf). Delete it by hand if you want."

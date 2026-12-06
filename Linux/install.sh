@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds ASCII Reef and installs it for the current user (no root needed,
+# Builds ASCII Deep Space and installs it for the current user (no root needed,
 # except for the apt packages listed below).
 set -euo pipefail
 
@@ -7,11 +7,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 BIN_DIR="$HOME/.local/bin"
-DATA_DIR="$HOME/.local/share/ascii-reef"
+DATA_DIR="$HOME/.local/share/ascii-deep-space"
 APPS_DIR="$HOME/.local/share/applications"
 UNIT_DIR="$HOME/.config/systemd/user"
-CONF_DIR="$HOME/.config/ascii-reef"
-UNIT_NAME="ascii-reef-idle.service"
+CONF_DIR="$HOME/.config/ascii-deep-space"
+UNIT_NAME="ascii-deep-space-idle.service"
 
 # 1. Prerequisites
 if ! command -v swift >/dev/null 2>&1; then
@@ -39,34 +39,34 @@ command -v mpv >/dev/null 2>&1 || echo "warning: mpv not found (music will be si
 command -v gdbus >/dev/null 2>&1 || echo "warning: gdbus not found (idle launcher will not work). It comes with libglib2.0-bin" >&2
 
 # 2. Build
-swift build -c release --static-swift-stdlib
+swift build -c release --static-swift-stdlib --product ascii-deep-space
 
-BIN="$ROOT/.build/release/ascii-reef"
+BIN="$ROOT/.build/release/ascii-deep-space"
 if [ ! -x "$BIN" ]; then
     echo "build output not found: $BIN" >&2
     exit 1
 fi
 
 # 3. Install files
-install -Dm755 "$BIN" "$BIN_DIR/ascii-reef"
-install -Dm755 "$ROOT/Linux/ascii-reef-idle" "$BIN_DIR/ascii-reef-idle"
+install -Dm755 "$BIN" "$BIN_DIR/ascii-deep-space"
+install -Dm755 "$ROOT/Linux/ascii-deep-space-idle" "$BIN_DIR/ascii-deep-space-idle"
 install -Dm644 "$ROOT/Resources/ambient.m4a" "$DATA_DIR/ambient.m4a"
-install -Dm644 "$ROOT/Resources/thumbnail.png" "$DATA_DIR/icon.png"
+install -Dm644 "$ROOT/Resources/icon.png" "$DATA_DIR/icon.png"
 
 mkdir -p "$APPS_DIR"
-sed "s|ICON_PATH|$DATA_DIR/icon.png|" "$ROOT/Linux/ascii-reef.desktop" > "$APPS_DIR/ascii-reef.desktop"
+sed "s|ICON_PATH|$DATA_DIR/icon.png|" "$ROOT/Linux/ascii-deep-space.desktop" > "$APPS_DIR/ascii-deep-space.desktop"
 
-install -Dm644 "$ROOT/Linux/ascii-reef-idle.service" "$UNIT_DIR/$UNIT_NAME"
+install -Dm644 "$ROOT/Linux/ascii-deep-space-idle.service" "$UNIT_DIR/$UNIT_NAME"
 
 # 4. Config (created only when missing; existing files are never touched)
 mkdir -p "$CONF_DIR"
 if [ ! -e "$CONF_DIR/idle.conf" ]; then
     cat > "$CONF_DIR/idle.conf" <<'EOF'
-# ASCII Reef idle launcher. Shell syntax.
+# ASCII Deep Space idle launcher. Shell syntax.
 # Minutes of inactivity before the saver starts. 0 disables the launcher.
 IDLE_MINUTES=5
-# Extra arguments for ascii-reef, for example: --no-music or --scene reef
-#ASCII_REEF_ARGS="--no-music"
+# Extra arguments for ascii-deep-space, for example: --no-music or --scene ringed
+#ASCII_DEEP_SPACE_ARGS="--no-music"
 EOF
 fi
 
@@ -81,22 +81,28 @@ if [ "$was_active" = 1 ]; then
     systemctl --user restart "$UNIT_NAME"
 fi
 
+# Two idle launchers would start two savers at once
+if systemctl --user is-enabled --quiet ascii-reef-idle.service 2>/dev/null; then
+    echo "note: the ASCII Reef idle launcher is also enabled; both savers would start together." >&2
+    echo "      Turn it off with: systemctl --user disable --now ascii-reef-idle.service" >&2
+fi
+
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APPS_DIR" || true
 fi
 
 # 6. Summary
 echo
-echo "ASCII Reef installed:"
-echo "  binary:        $BIN_DIR/ascii-reef"
-echo "  idle launcher: $BIN_DIR/ascii-reef-idle (service $UNIT_NAME)"
+echo "ASCII Deep Space installed:"
+echo "  binary:        $BIN_DIR/ascii-deep-space"
+echo "  idle launcher: $BIN_DIR/ascii-deep-space-idle (service $UNIT_NAME)"
 echo "  music and icon: $DATA_DIR/"
-echo "  menu entry:    $APPS_DIR/ascii-reef.desktop"
+echo "  menu entry:    $APPS_DIR/ascii-deep-space.desktop"
 echo "  idle config:   $CONF_DIR/idle.conf"
 echo "  settings:      $CONF_DIR/settings.json (optional, not created)"
 echo
-echo "Test it:   ascii-reef --window"
-echo "Logs:      journalctl --user -u ascii-reef-idle -f"
+echo "Test it:   ascii-deep-space --window"
+echo "Logs:      journalctl --user -u ascii-deep-space-idle -f"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *) echo; echo "warning: $BIN_DIR is not on PATH. Add it to your shell profile." ;;

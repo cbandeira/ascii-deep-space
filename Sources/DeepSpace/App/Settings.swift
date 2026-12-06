@@ -1,0 +1,80 @@
+import Foundation
+
+/// Which scene the saver shows: one of them every time, or one drawn at random.
+enum SceneChoice: String, CaseIterable {
+    case ringed, random
+}
+
+/// What the user can change, from ~/.config/ascii-deep-space/settings.json.
+/// Every key in the file is optional; keys left out keep these defaults.
+struct AppSettings {
+    var music = true
+    var volume: Float = 0.6
+    var hud = false
+    var scene = SceneChoice.random
+    /// What `random` draws from.
+    var randomScenes: [SpaceKind] = SpaceKind.allCases
+    /// The size of the characters, as a share of the default: smaller
+    /// characters make a finer grid, with more columns and rows.
+    var charSize: Float = 1
+    var fps = 30
+    var ringed = RingedOptions()
+
+    static var path: String {
+        let env = ProcessInfo.processInfo.environment
+        let config = env["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? (NSHomeDirectory() + "/.config")
+        return config + "/ascii-deep-space/settings.json"
+    }
+
+    /// Defaults for a missing file. A file that cannot be read gets one line on stderr and the defaults.
+    static func load() -> AppSettings {
+        var settings = AppSettings()
+        guard FileManager.default.fileExists(atPath: path) else { return settings }
+        do {
+            let patch = try JSONDecoder().decode(Patch.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+            settings.apply(patch)
+        } catch {
+            FileHandle.standardError.write(Data("ascii-deep-space: settings.json: \(error.localizedDescription), using defaults\n".utf8))
+        }
+        return settings
+    }
+
+    private mutating func apply(_ p: Patch) {
+        if let v = p.music { music = v }
+        if let v = p.volume { volume = clampf(v, 0, 1) }
+        if let v = p.hud { hud = v }
+        if let v = p.scene, let c = SceneChoice(rawValue: v) { scene = c }
+        if let v = p.randomScenes {
+            let kinds = v.compactMap(SpaceKind.init)
+            if !kinds.isEmpty { randomScenes = kinds }
+        }
+        if let v = p.charSize { charSize = clampf(v, 0.25, 2) }
+        if let v = p.fps { fps = v >= 45 ? 60 : 30 }
+        if let r = p.ringed {
+            if let v = r.moons { ringed.moons = min(max(v, 0), 3) }
+            if let v = r.meteors { ringed.meteors = v }
+            if let v = r.astronaut { ringed.astronaut = v }
+            if let v = r.dust { ringed.dust = v }
+            if let v = r.nebula { ringed.nebula = clampf(v, 0, 2) }
+        }
+    }
+
+    private struct Patch: Decodable {
+        var music: Bool?
+        var volume: Float?
+        var hud: Bool?
+        var scene: String?
+        var randomScenes: [String]?
+        var charSize: Float?
+        var fps: Int?
+        var ringed: RingedPatch?
+    }
+
+    private struct RingedPatch: Decodable {
+        var moons: Int?
+        var meteors: Bool?
+        var astronaut: Bool?
+        var dust: Bool?
+        var nebula: Float?
+    }
+}

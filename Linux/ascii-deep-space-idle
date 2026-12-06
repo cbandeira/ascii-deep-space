@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# ascii-deep-space-idle: starts ascii-deep-space when the GNOME session goes idle.
+# GNOME on Wayland has no screensaver-hack API, so idle time comes from
+# Mutter's IdleMonitor over D-Bus. Logs go to stdout (journald captures them).
+set -u
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/ascii-deep-space/idle.conf"
+POLL_WAIT=5          # seconds between checks while waiting for idleness
+POLL_RUN=1           # seconds between checks while the saver runs
+GRACE=2              # seconds after starting it before input is looked for
+RELOAD_EVERY=60      # seconds between config reloads
+
+IDLE_MINUTES=""
+ASCII_DEEP_SPACE_BIN=""
+ASCII_DEEP_SPACE_ARGS=""
+PID=""
+IDLE=0
+IDLE_ERR_LOGGED=""
+LAST_LOAD=0
+armed=1
+
+load_config() {
+    local prev_minutes=$IDLE_MINUTES prev_bin=$ASCII_DEEP_SPACE_BIN prev_args=$ASCII_DEEP_SPACE_ARGS
+
+    IDLE_MINUTES=5
+    ASCII_DEEP_SPACE_BIN=""
+    ASCII_DEEP_SPACE_ARGS=""
+    if [ -r "$CONF" ]; then
+        # shellcheck disable=SC1090
+        . "$CONF"
+    fi
+    case "$IDLE_MINUTES" in
+        ''|*[!0-9]*)
+            echo "ascii-deep-space-idle: invalid IDLE_MINUTES '$IDLE_MINUTES', using 5"
+            IDLE_MINUTES=5
+            ;;
+    esac
+    if [ -z "$ASCII_DEEP_SPACE_BIN" ]; then
+        ASCII_DEEP_SPACE_BIN=$(command -v ascii-deep-space 2>/dev/null || true)
+        [ -n "$ASCII_DEEP_SPACE_BIN" ] || ASCII_DEEP_SPACE_BIN="$HOME/.local/bin/ascii-deep-space"
+    fi
+    LAST_LOAD=$SECONDS
+
+    if [ "$IDLE_MINUTES" != "$prev_minutes" ] || [ "$ASCII_DEEP_SPACE_BIN" != "$prev_bin" ] \
+        || [ "$ASCII_DEEP_SPACE_ARGS" != "$prev_args" ]; then
+        echo "ascii-deep-space-idle: config: IDLE_MINUTES=$IDLE_MINUTES bin=$ASCII_DEEP_SPACE_BIN args='$ASCII_DEEP_SPACE_ARGS'"
+    fi
+}
+
+# Sets IDLE to the idle time in milliseconds. Treats a failed read as 0.
+read_idle() {
+    local out
+    out=$(gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
+        --object-path /org/gnome/Mutter/IdleMonitor/Core \
+        --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null) || out=""
+    # "(uint64 12345,)": the number after the type, not every digit (the 64 is one)
+    out=${out#*uint64 }
+    out=${out%%,*}
+    case "$out" in ''|*[!0-9]*) out="" ;; esac
+    if [ -z "$out" ]; then
+        if [ -z "$IDLE_ERR_LOGGED" ]; then
+            echo "ascii-deep-space-idle: cannot read idle time from Mutter, treating as 0"
+            IDLE_ERR_LOGGED=1
+        fi
+        out=0
+    fi
+    IDLE=$out
+}
+
+# Succeeds when a gdbus call prints (true,).
+gdbus_true() {
+    local out
+    out=$(gdbus call "$@" 2>/dev/null) || return 1
+    case "$out" in
+        *true*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Flag 8 = idle inhibit (e.g. a video player).
+is_inhibited() {
+    gdbus_true --session --dest org.gnome.SessionManager \
+        --object-path /org/gnome/SessionManager \
+        --method org.gnome.SessionManager.IsInhibited 8
+}
+
+is_locked() {
+    gdbus_true --session --dest org.gnome.ScreenSaver \
+        --object-path /org/gnome/ScreenSaver \
+        --method org.gnome.ScreenSaver.GetActive
+}
+
+# Sends TERM to the saver and waits up to 5 s, then KILL.
+stop_saver() {
+    local i
+    kill -TERM "$PID" 2>/dev/null || return 0
+    for ((i = 0; i < 50; i++)); do
+        kill -0 "$PID" 2>/dev/null || return 0
+        sleep 0.1
+    done
+    echo "ascii-deep-space-idle: saver did not exit, sending KILL"
+    kill -KILL "$PID" 2>/dev/null
+}
+
+# Runs the saver until it exits by itself or we stop it.
+run_saver() {
+    local prev status
+
+    if ! command -v "$ASCII_DEEP_SPACE_BIN" >/dev/null 2>&1; then
+        echo "ascii-deep-space-idle: $ASCII_DEEP_SPACE_BIN not found, not starting"
+        return 1
+    fi
+
+    echo "ascii-deep-space-idle: starting $ASCII_DEEP_SPACE_BIN $ASCII_DEEP_SPACE_ARGS"
+    # shellcheck disable=SC2086
+    "$ASCII_DEEP_SPACE_BIN" $ASCII_DEEP_SPACE_ARGS &
+    PID=$!
+
+    # A fullscreen window coming up sets Mutter's idle time back to 0 by itself,
+    # so the time to compare with is taken once the window is there.
+    sleep "$GRACE"
+    read_idle
+    prev=$IDLE
+
+    while kill -0 "$PID" 2>/dev/null; do
+        sleep "$POLL_RUN"
+        kill -0 "$PID" 2>/dev/null || break
+        read_idle
+        if [ "$IDLE" -lt "$prev" ]; then
+            echo "ascii-deep-space-idle: input, stopping"
+            stop_saver
+            break
+        fi
+        if is_locked; then
+            echo "ascii-deep-space-idle: screen locked, stopping"
+            stop_saver
+            break
+        fi
+        prev=$IDLE
+    done
+
+    wait "$PID" 2>/dev/null
+    status=$?
+    PID=""
+    echo "ascii-deep-space-idle: saver exited (status $status)"
+}
+
+cleanup() {
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+        kill -TERM "$PID" 2>/dev/null
+        wait "$PID" 2>/dev/null
+    fi
+    echo "ascii-deep-space-idle: stopped"
+    exit 0
+}
+trap cleanup TERM INT
+
+echo "ascii-deep-space-idle: started"
+load_config
+
+while :; do
+    if [ $((SECONDS - LAST_LOAD)) -ge "$RELOAD_EVERY" ]; then
+        load_config
+    fi
+
+    if [ "$IDLE_MINUTES" -eq 0 ]; then
+        sleep "$POLL_WAIT"
+        continue
+    fi
+
+    read_idle
+    threshold=$((IDLE_MINUTES * 60000))
+
+    if [ "$IDLE" -lt "$threshold" ]; then
+        # The user was active, so the next idle period may start the saver.
+        armed=1
+    elif [ "$armed" = 1 ] && ! is_inhibited && ! is_locked; then
+        run_saver
+        armed=0
+    fi
+
+    sleep "$POLL_WAIT"
+done

@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=ASCII Reef
-Comment=A clownfish, a crab and jellyfish drawn in text characters
-Exec=ascii-reef
-Icon=ICON_PATH
-Categories=Graphics;
-Terminal=false

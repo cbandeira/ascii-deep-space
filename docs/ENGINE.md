@@ -1,0 +1,118 @@
+# ASCII Deep Space: engine brief
+
+A screen saver for Linux (SDL2), forked from ASCII Reef. A small universe that is
+simulated and drawn every frame into a grid of text cells. It is never a video.
+This file is the contract between the parts. Read it before you write a layer.
+
+## Art direction
+
+- Theme: space. The look is astronomy + ASCII art + retro-futurism: old sci-fi
+  terminal screens, but with rich modern light and depth. Now and then a chubby
+  amber astronaut drifts by.
+- The background is almost black. Palette (`Palette` in `Engine/Space.swift`):
+  violet, magenta, cyan, deep blue, amber, gold, and a pale star white.
+- Characters glow softly, like phosphor. The engine blurs the characters' own
+  colour into a halo for you. Bright colours glow more, so keep most things
+  mid-bright and save full brightness for a few highlights.
+- Contemplative, elegant, calm. No sudden changes, no flashes, no strobing. Every
+  motion fades in and out. Brightness never jumps by more than ~15% from one
+  frame to the next.
+- Never visibly repetitive: use incommensurate periods (e.g. 37 s and 61.3 s),
+  slow noise, and random events with random gaps.
+- Only monospaced ASCII characters (codes 33–126). Density ramps such as
+  `. : ; - = + * o O 0 # % @`; thin structures and trails use `/ \ | -`.
+
+## The world
+
+- Units are world units. The giant planet has radius 1 at the origin. Its spin
+  axis `geometry.axis` leans so that the rings rise to the right and are seen a
+  little from above. Rings run from `ringInner` 1.28 to `ringOuter` 2.36.
+- The camera sits about 9 units away (z ≈ +9), looking at the origin, and drifts
+  very slowly (a few degrees over minutes). The planet's projected diameter is
+  about 40% of the picture height, a bit left of centre.
+- Sun: `f.sun`, a unit vector towards the light, ≈ normalize(-1, 0.22, 0.42).
+  The light comes from the left and slightly from the front. Lit faces are amber
+  and gold; faces in shadow are deep blue and cyan, dim but visible.
+- Cells are twice as tall as they are wide. `Camera.project` and `Camera.ray`
+  already account for that.
+
+## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
+
+```swift
+typealias V3 = SIMD3<Float>
+// Core.swift
+clamp01, clampf(x, a, b), lerp(a, b, t), smooth(e0, e1, x) /* smoothstep */, rgb(r, g, b) /* 0…255 → V3 */,
+norm(v) /* normalize */, mix(a: V3, b: V3, t), wrapAngle, ch("x") /* UInt8 */
+simd_dot, simd_length, simd_cross, simd_length_squared   // import simd
+struct RNG { init(seed); next(); uni() /* 0…1 */; range(a, b); int(n); normal() }   // deterministic xorshift
+hash01(x: Int, y: Int) -> Float          // 0…1, stable
+vnoise(x, y), vnoise3(x, y, z), fbm3(V3, octaves:)   // smooth value noise 0…1
+struct Camera { pos, right, up, fwd, focal, aspect, cx, cy
+    project(_ p: V3) -> V3       // (column, row, depth) of a world point
+    ray(_ col: Float, _ row: Float) -> V3   // ray through a screen point, scaled so that its component along fwd is 1
+    depth(_ p: V3) -> Float      // depth of a world point
+}
+raySphere(o, d, center, r) -> (t0, t1)?   // with d = cam.ray(...), t IS the depth
+// CellBuffer.swift: the frame
+final class CellBuffer { cols, rows; depth: [Float]; glyph: [UInt8]; color: [V3]
+    put(_ i: Int, _ z: Float, _ g: UInt8, _ c: V3) -> Bool   // cell index i = row*cols+col; depth-tested (smaller z is nearer)
+    plot(_ s: V3, _ g: UInt8, _ c: V3)   // s = cam.project(p): column, row, depth; bounds- and depth-checked
+    stroke(_ a: V3, _ b: V3, _ c: V3, glyph: UInt8 = 0)  // line between projected points, direction glyph if 0
+}
+strokeGlyph(dx, dy) -> UInt8                  // - | / \ for a direction on screen
+// Space.swift
+enum Palette { void, violet, magenta, cyan, deepBlue, amber, gold, star }
+enum Ramp { surface, gas, spark }; func glyph(_ v: Float, _ ramp: [UInt8]) -> UInt8
+struct Frame { cam, cols, rows, density, time, sun }
+protocol Layer: AnyObject {
+    func step(dt: Float, time: Float)          // fixed 1/60 s steps; optional
+    func draw(_ buf: CellBuffer, _ f: Frame)   // every frame
+    func light(_ backdrop: inout [V3], _ f: Frame)   // optional soft light behind the characters, ≤ 0.15, added
+}
+enum Far { nebula = 1e6, stars = 9e5 }        // depths for things at infinity
+struct GiantGeometry { center, radius, axis, ringInner, ringOuter
+    shadow(_ p: V3, sun: V3) -> Float         // 0 lit … 1 in the planet's shadow
+    ringHit(_ o: V3, _ d: V3) -> (t, r, p)?   // where a ray crosses the ring plane
+}
+```
+
+To raycast a cell: `let d = f.cam.ray(Float(c) + 0.5, Float(r) + 0.5)`, origin
+`f.cam.pos`. A hit at parameter `t` has depth `t`, so call
+`buf.put(r * f.cols + c, t, glyph, colour)`.
+
+Colours are linear 0…1 per channel. The final pixel is the character in that colour
+over the soft glow and backdrop, so a colour of 0.2 is a faint character and 0.9
+a bright one.
+
+`f.density`: 1 at the default character size, 2 when characters are half as
+wide (finer grid). Anything you size in cells (sprites, trail lengths, blur)
+should multiply by it. Anything you size in world units is automatic.
+
+## Rules for code
+
+- Swift 5 language mode, `import Foundation` and `import simd` only. One `final class` per layer, with
+  exactly the `init` the orchestrator gives you (RingedWorld.swift calls it).
+- No allocation in `draw` or `step` in the steady state: reserve arrays in
+  `init`, or when the grid size first becomes known.
+- Budget: the whole frame should take < 8 ms at 214×60 cells on an Intel i5
+  (Alder Lake). A per-cell layer gets ~2 ms; only loop over the cells your
+  object can cover (project a bounding box first).
+- All randomness comes from `RNG(seed)` owned by the layer. Never use
+  `Float.random`.
+- Short comments in English that say what and why, in the style of the existing files.
+
+## Build and look
+
+```sh
+. ~/.local/share/swiftly/env.sh
+cd ~/Documents/code/ascii-deep-space
+swift build -c release --scratch-path .build-<yourname> 2>&1 | grep -E "error|warning|Build"
+.build-<yourname>/release/ascii-deep-space --frame /tmp/<yourname>.bmp --at 30
+ffmpeg -loglevel error -y -i <that>.bmp <that>.png     # then open the PNG with the Read tool and look at it
+.build-<yourname>/release/ascii-deep-space --text --at 30   # the frame as plain text
+```
+
+Several agents write different files at the same time. If the build fails only
+because of errors in files that are not yours, ignore those errors. Your files must
+have no errors and no warnings. Delete your `.build-<yourname>` when you are done. Do
+not commit, and do not edit files that are not yours.
