@@ -72,6 +72,7 @@ Arquivo opcional em `~/.config/ascii-reef/settings.json`. Todas as chaves são o
 | `volume` | `0.6` | Volume da música |
 | `hud` | `true` | Linha de status no canto superior esquerdo |
 | `scene` | `random` | `reef`, `aquarium`, `forest` ou `random` |
+| `randomScenes` | `["reef", "aquarium", "forest"]` | entre quais cenas o `random` sorteia; ex.: `["reef", "aquarium"]` deixa a floresta de fora |
 | `charSize` | `1.0` | Tamanho do caractere, de 0.25 a 2. Menor = grade mais fina e mais CPU |
 | `fps` | `30` | `30` ou `60` |
 

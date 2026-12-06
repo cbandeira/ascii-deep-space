@@ -73,6 +73,8 @@ struct AppSettings {
     var volume: Float = 0.6
     var hud = true
     var scene = SceneChoice.random
+    /// What `random` draws from.
+    var randomScenes: [SceneKind] = [.reef, .aquarium, .forest]
     /// The size of the characters, as a share of the default: smaller
     /// characters make a finer grid, with more columns and rows.
     var charSize: Float = 1
@@ -119,6 +121,10 @@ struct AppSettings {
         if let v = p.volume { volume = settingsClamp(v, 0...1) }
         if let v = p.hud { hud = v }
         if let v = p.scene, let choice = SceneChoice(rawValue: v) { scene = choice }
+        if let v = p.randomScenes {
+            let kinds = v.compactMap(SceneKind.init).filter { [.reef, .aquarium, .forest].contains($0) }
+            if !kinds.isEmpty { randomScenes = kinds }
+        }
         if let v = p.charSize { charSize = settingsClamp(v, 0.25...2) }
         if let v = p.fps { fps = v >= 45 ? 60 : 30 }
         if let v = p.reef { reef.overlay(v) }
@@ -133,6 +139,7 @@ private struct Patch: Decodable {
     var volume: Float?
     var hud: Bool?
     var scene: String?
+    var randomScenes: [String]?
     var charSize: Float?
     var fps: Int?
     var reef: ScenePatch?

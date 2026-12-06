@@ -61,7 +61,7 @@ let kind: SceneKind = {
     case .reef: return .reef
     case .aquarium: return .aquarium
     case .forest: return .forest
-    case .random: return [.reef, .aquarium, .forest].randomElement() ?? .reef
+    case .random: return settings.randomScenes.randomElement() ?? .reef
     }
 }()
 let options = settings.options(for: kind)
