@@ -19,7 +19,7 @@ import tempfile
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk  # noqa: E402
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 try:
     gi.require_version("AyatanaAppIndicator3", "0.1")
@@ -29,7 +29,12 @@ except (ImportError, ValueError):
 
 APP = "ascii-deep-space"
 UNIT = "ascii-deep-space-idle.service"
-ICON_FILE = os.path.expanduser("~/.local/share/ascii-deep-space/icon.png")
+DATA_DIR = os.path.expanduser("~/.local/share/ascii-deep-space")
+# Monochrome symbol for the panel: white on a dark theme, black on a light one.
+# The colour app icon is the fallback.
+ICON_LIGHT = os.path.join(DATA_DIR, "tray-icon.svg")
+ICON_DARK = os.path.join(DATA_DIR, "tray-icon-dark.svg")
+ICON_COLOUR = os.path.join(DATA_DIR, "icon.png")
 ICON_FALLBACK = "preferences-desktop-screensaver"
 IDLE_KEY = "IDLE_MINUTES"
 LAST_KEY = "LAST_IDLE_MINUTES"
@@ -139,6 +144,17 @@ def load_settings(path):
 
 def save_settings(path, data):
     atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def light_theme():
+    """True when the desktop uses a light theme, so the panel wants a dark icon."""
+    try:
+        iface = Gio.Settings.new("org.gnome.desktop.interface")
+    except GLib.Error:
+        return False
+    if iface.get_string("color-scheme") == "prefer-dark":
+        return False
+    return "dark" not in iface.get_string("gtk-theme").lower()
 
 
 def service_active():
@@ -411,10 +427,21 @@ class Tray:
                                          AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         ind.set_status(AppIndicator.IndicatorStatus.ACTIVE)
         ind.set_title("ASCII Deep Space")
-        ind.set_icon_full(ICON_FILE if os.path.isfile(ICON_FILE) else ICON_FALLBACK,
-                          "ASCII Deep Space")
         ind.set_menu(self.menu)
         self.indicator = ind
+        self._set_icon()
+        # follow the theme when it switches between light and dark
+        try:
+            self._iface = Gio.Settings.new("org.gnome.desktop.interface")
+            for key in ("color-scheme", "gtk-theme"):
+                self._iface.connect("changed::" + key, lambda *_: self._set_icon())
+        except GLib.Error:
+            self._iface = None
+
+    def _set_icon(self):
+        files = [ICON_DARK if light_theme() else ICON_LIGHT, ICON_COLOUR]
+        icon = next((f for f in files if os.path.isfile(f)), ICON_FALLBACK)
+        self.indicator.set_icon_full(icon, "ASCII Deep Space")
 
 
 def _quit():

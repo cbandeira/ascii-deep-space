@@ -16,6 +16,8 @@ rm -f "$BIN_DIR/ascii-deep-space" \
       "$BIN_DIR/ascii-deep-space-idle" \
       "$DATA_DIR/ambient.m4a" \
       "$DATA_DIR/icon.png" \
+      "$DATA_DIR/tray-icon.svg" \
+      "$DATA_DIR/tray-icon-dark.svg" \
       "$APPS_DIR/ascii-deep-space.desktop" \
       "$BIN_DIR/ascii-deep-space-tray" \
       "$AUTOSTART_DIR/ascii-deep-space-tray.desktop" \

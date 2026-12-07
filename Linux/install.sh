@@ -56,6 +56,8 @@ install -Dm755 "$ROOT/Linux/ascii-deep-space-idle" "$BIN_DIR/ascii-deep-space-id
 install -Dm755 "$ROOT/Linux/ascii-deep-space-tray" "$BIN_DIR/ascii-deep-space-tray"
 install -Dm644 "$ROOT/Resources/ambient.m4a" "$DATA_DIR/ambient.m4a"
 install -Dm644 "$ROOT/Resources/icon.png" "$DATA_DIR/icon.png"
+install -Dm644 "$ROOT/Resources/tray-icon.svg" "$DATA_DIR/tray-icon.svg"
+install -Dm644 "$ROOT/Resources/tray-icon-dark.svg" "$DATA_DIR/tray-icon-dark.svg"
 
 mkdir -p "$APPS_DIR"
 sed "s|ICON_PATH|$DATA_DIR/icon.png|" "$ROOT/Linux/ascii-deep-space.desktop" > "$APPS_DIR/ascii-deep-space.desktop"
