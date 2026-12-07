@@ -11,6 +11,9 @@ is reviewed and approved before the next one starts.
   orbits with moons, an asteroid belt and a comet.
 - **Nebula:** a 3D cloud of glowing gas and dark dust round five young stars,
   slowly changing shape.
+- **Black Hole:** a black hole whose light bends the stars and the far side of
+  its accretion disc round the shadow, with Doppler beaming, a photon ring, hot
+  spots and gas falling in.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
@@ -23,31 +26,6 @@ the parts is in [ENGINE.md](ENGINE.md). The art direction holds for all of them:
 almost black background, violet / magenta / cyan / amber / gold, soft phosphor
 glow, slow and calm motion, nothing that visibly repeats, and under 8 ms per
 frame at the default character size.
-
-### Black Hole
-
-A black hole with an accretion disc, bending the light of the stars behind it.
-
-- **Shadow and photon ring:** a disc of pure black (the shadow, about 2.6 times
-  the horizon radius), edged by a thin, bright ring of light that went round the
-  hole before reaching the eye.
-- **Accretion disc:** a thin disc of hot gas, tilted a few degrees to the line
-  of sight, turning on Kepler orbits (the inner edge much faster than the outer
-  one), with turbulent streaks that shear as they turn. The colour runs from
-  white-gold at the inner edge through amber to magenta and violet outside.
-- **Doppler beaming:** the side of the disc coming towards the eye is brighter
-  and bluer (towards cyan), the side going away dimmer and redder (towards
-  amber).
-- **Lensing:** each cell's ray is bent by the hole before it looks up the sky,
-  so the stars and a faint nebula behind it are smeared into arcs near the
-  shadow, with a second, mirrored image just outside the photon ring. The far
-  side of the disc is seen above and below the shadow, bent over it. This needs
-  the background as something a bent ray can look up (a sky texture by
-  direction, or the starfield binned by direction) rather than plotted points.
-- **Events:** now and then a hot spot orbits close to the inner edge and fades;
-  rarely a clump of gas falls in along a spiral stream.
-- **Camera:** goes round very slowly, a little above the disc's plane, so the
-  bent image of the far side changes shape over minutes.
 
 ### Deep Space
 
@@ -102,6 +80,8 @@ Two stars going round their common centre of mass.
 
 ## Known issues
 
+- **Black Hole:** the shooting stars, the dust and the astronaut are not bent
+  by the lens; only the sky and the disc are.
 - **Solar System:** dust motes that pass in front of the star look like small
   holes in its disc.
 - **Nebula:** it is the most expensive scene, about 5 ms per frame at the

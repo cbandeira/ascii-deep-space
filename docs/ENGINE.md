@@ -72,6 +72,29 @@ This file is the contract between the parts. Read it before you write a layer.
 - The eye goes round the cloud once an hour, 17 to 21 units away, a little
   above it. The cloud's height fills about 85% of the picture.
 
+## The Black Hole scene
+
+- `Space/BlackHoleWorld.swift`. Units are the hole's mass M (`Hole` in
+  `Space/Lens.swift`): the horizon has radius 2, the shadow √27 ≈ 5.2. The
+  accretion disc lies in the plane y = 0 from `Hole.discInner` (6) to
+  `Hole.discOuter` (24) and turns towards larger `atan2(z, x)` at
+  `Hole.omega(r)`, Kepler, 24 s a turn at the inner edge. There is no sun:
+  the disc lights itself.
+- `Space/Lens.swift` follows every cell's ray round the hole (the Schwarzschild
+  orbit equation, integrated in the ray's plane) and caches, per cell: fell in
+  or not, the direction it leaves to, its impact parameter, and up to three
+  places where it crosses the disc (radius, angle, depth, Doppler shift,
+  order). It is the first layer and draws nothing; a quarter of the rows is
+  traced again each frame. Depth grows along the bent path.
+- `Space/Disc.swift` shades those crossings (and the photon ring just outside
+  the shadow); `Space/LensedSky.swift` looks the stars and a faint haze up in
+  cube maps by the bent direction, and puts blank cells at the horizon, so the
+  shadow hides what is at infinity. Layers that plot points (meteors, dust,
+  the astronaut) are not bent.
+- The eye is about 70 units from the hole, 4° to 14° above the disc, and goes
+  round once in 40 minutes; the picture leans a few degrees. The disc's outer
+  edge reaches about 40% of the width from the middle.
+
 ## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
 
 ```swift

@@ -45,7 +45,8 @@ DEFAULT_MINUTES = 5
 MINUTE_CHOICES = [(1, "min_1"), (2, "min_2"), (5, "min_5"), (10, "min_10"),
                   (15, "min_15"), (30, "min_30"), (60, "hour_1")]
 SCENE_CHOICES = [("random", "scene_random"), ("ringed", "scene_ringed"),
-                 ("solar", "scene_solar"), ("nebula", "scene_nebula")]
+                 ("solar", "scene_solar"), ("nebula", "scene_nebula"),
+                 ("blackhole", "scene_blackhole")]
 # "auto" = by country; "pt" and "en" are fixed. Stored as "language" in settings.json.
 LANGUAGES = ("auto", "pt", "en")
 LANGUAGE_CHOICES = [("auto", "lang_auto"), ("pt", "lang_pt"), ("en", "lang_en")]
@@ -74,6 +75,7 @@ STRINGS = {
         "scene_ringed": "Ringed World",
         "scene_solar": "Solar System",
         "scene_nebula": "Nebula",
+        "scene_blackhole": "Black Hole",
         "music": "Música",
         "show_now": "Mostrar agora",
         "preview": "Pré-visualizar numa janela",
@@ -108,6 +110,7 @@ STRINGS = {
         "scene_ringed": "Ringed World",
         "scene_solar": "Solar System",
         "scene_nebula": "Nebula",
+        "scene_blackhole": "Black Hole",
         "music": "Music",
         "show_now": "Show now",
         "preview": "Preview in a window",
