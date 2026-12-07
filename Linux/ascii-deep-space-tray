@@ -42,7 +42,8 @@ LAST_KEY = "LAST_IDLE_MINUTES"
 DEFAULT_MINUTES = 5
 MINUTE_CHOICES = [(1, "1 minuto"), (2, "2 minutos"), (5, "5 minutos"), (10, "10 minutos"),
                   (15, "15 minutos"), (30, "30 minutos"), (60, "1 hora")]
-SCENE_CHOICES = [("random", "Aleatória"), ("ringed", "Ringed World"), ("solar", "Solar System")]
+SCENE_CHOICES = [("random", "Aleatória"), ("ringed", "Ringed World"), ("solar", "Solar System"),
+                 ("nebula", "Nebula")]
 IDLE_HEADER = ["# ASCII Deep Space idle launcher. Shell syntax.",
                "# Minutes of inactivity before the saver starts. 0 disables the launcher."]
 

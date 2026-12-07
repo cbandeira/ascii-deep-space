@@ -2,12 +2,12 @@ import Foundation
 import simd
 
 /// Fixed stars behind everything, with a few that twinkle and a few sparkles.
-/// Each star keeps its place in the sky: its world direction is set once, from
-/// the view size, so the camera's slow drift moves the stars as a real sky would.
+/// The stars cover the whole sky, as thick as `count` stars in one view, so
+/// a camera that turns right round (the solar system's) never runs out of them.
+/// They are laid out once the view size is known.
 final class Starfield: Layer {
     private struct Star {
-        var u: Float, v: Float       // place in the field, -1…1 each way
-        var dir = V3.zero            // world direction, set once the view size is known
+        var dir: V3                  // world direction
         var col: V3
         var b: Float                 // base brightness 0.15…1
         var glyph: UInt8
@@ -17,12 +17,33 @@ final class Starfield: Layer {
     }
     private var stars: [Star] = []
     private var cols = 0, rows = 0
+    private let seed: UInt64
+    /// stars in one view
+    private let count: Int
 
     init(seed: UInt64, count: Int) {
+        self.seed = seed
+        self.count = count
+    }
+
+    /// Lays the stars out over the whole sky, as many as keep `count` in a view of this size.
+    private func place(_ f: Frame) {
+        cols = f.cols
+        rows = f.rows
+        // the view's solid angle, from its half-widths at distance 1
+        let hx = Float(f.cols) / (2 * f.cam.focal * f.cam.aspect)
+        let hy = Float(f.rows) / (2 * f.cam.focal)
+        let view = 4 * asin(hx * hy / ((1 + hx * hx) * (1 + hy * hy)).squareRoot())
+        // (the field used to be 1.5 views across each way; keep its density)
+        let n = min(Int(Float(count) / 2.25 * 4 * .pi / max(view, 1e-3)), 80_000)
         var rng = RNG(seed)
         var list: [Star] = []
-        list.reserveCapacity(count)
-        for _ in 0..<count {
+        list.reserveCapacity(n)
+        for _ in 0..<n {
+            // uniform on the sphere
+            let z = rng.range(-1, 1), a = rng.range(0, TAU)
+            let r = (1 - z * z).squareRoot()
+            let dir = V3(r * cos(a), z, r * sin(a))
             // most faint, few bright
             let b = 0.22 + 0.78 * pow(rng.uni(), 6)
             let k = rng.uni()
@@ -37,7 +58,7 @@ final class Starfield: Layer {
                 col = Palette.star
             }
             let glyph: UInt8 = b < 0.4 ? (rng.uni() < 0.7 ? ch(".") : ch("'")) : b < 0.75 ? ch("+") : ch("*")
-            list.append(Star(u: rng.range(-1, 1), v: rng.range(-1, 1), col: col, b: b, glyph: glyph,
+            list.append(Star(dir: dir, col: col, b: b, glyph: glyph,
                              w1: rng.range(0.3, 1.4), p1: rng.range(0, TAU),
                              w2: rng.range(0.3, 1.4), p2: rng.range(0, TAU), sparkle: -1))
         }
@@ -47,21 +68,10 @@ final class Starfield: Layer {
         stars = list
     }
 
-    /// Sets the star directions for the view: the field is 1.5 times the view on each side.
-    private func place(_ f: Frame) {
-        cols = f.cols
-        rows = f.rows
-        let hx = 1.5 * Float(f.cols) / (2 * f.cam.focal * f.cam.aspect)
-        let hy = 1.5 * Float(f.rows) / (2 * f.cam.focal)
-        for i in stars.indices {
-            let d = f.cam.fwd + f.cam.right * (stars[i].u * hx) + f.cam.up * (stars[i].v * hy)
-            stars[i].dir = norm(d)
-        }
-    }
-
     func draw(_ buf: CellBuffer, _ f: Frame) {
         if f.cols != cols || f.rows != rows { place(f) }
-        for s in stars {
+        let fwd = f.cam.fwd
+        for s in stars where simd_dot(s.dir, fwd) > 0.05 {
             // calm, smooth, never below half: no flashing
             let b = s.b * (0.75 + 0.25 * sin(f.time * s.w1 + s.p1) * sin(f.time * s.w2 + s.p2))
             let p = f.cam.project(f.cam.pos + s.dir * 1000)

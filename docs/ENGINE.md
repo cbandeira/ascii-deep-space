@@ -51,6 +51,27 @@ This file is the contract between the parts. Read it before you write a layer.
   at 214×60 cells a world unit is about 10 columns and 5 rows wide at the star's
   distance, more on the near side, less on the far side.
 
+## The Nebula scene
+
+- `Space/NebulaWorld.swift`. There is no planet and no sun: the light comes
+  from five young stars inside the cloud (`NebulaStar`: position, colour,
+  power 0…1; two hot blue-white ones and three cooler gold ones).
+- `Space/NebulaField.swift` is the gas as a field in space, shared by the
+  layers. The cloud lies inside the ellipsoid `NebulaField.extent`
+  (11, 5.5, 8.5) round the origin, and every ray that can meet gas passes
+  through the sphere of radius `NebulaField.bound` (11.5).
+  `sample(p, t)` gives the light the gas gives off and how much it dims what
+  is behind it, per unit length; `opticalDepth(a, b, t)` is the dimming between
+  two points. The shape changes slowly with `t`: a periodic noise volume,
+  domain-warped by a drifting field.
+- `Space/Cloud.swift` marches each cell's ray through the field, front to
+  back, and caches the result: only a third of the rows is recomputed per frame.
+  Dark dust puts blank cells at its depth, so it hides the stars behind it.
+- `Space/Protostars.swift` draws the young stars at a fixed small depth, in
+  front of the gas, dimmed by the optical depth between them and the eye.
+- The eye goes round the cloud once an hour, 17 to 21 units away, a little
+  above it. The cloud's height fills about 85% of the picture.
+
 ## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
 
 ```swift

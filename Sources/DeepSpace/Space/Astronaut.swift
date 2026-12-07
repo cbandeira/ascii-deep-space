@@ -52,6 +52,7 @@ final class Astronaut: Layer {
     ]
 
     private let geometry: GiantGeometry
+    private let fixedDepth: Float?
     private var rng: RNG
     private let forceFirst: Bool
     private let glyphA: [UInt8]
@@ -74,8 +75,11 @@ final class Astronaut: Layer {
     private var poseB = false
     private var nextPose: Float = 0
 
-    init(geometry: GiantGeometry, seed: UInt64) {
+    /// `depth`: a fixed depth to drift at, in front of a scene with no planet
+    /// to pass behind; nil for behind the planet.
+    init(geometry: GiantGeometry, seed: UInt64, depth: Float? = nil) {
         self.geometry = geometry
+        fixedDepth = depth
         rng = RNG(seed)
         // for testing: the first appearance starts at once
         forceFirst = ProcessInfo.processInfo.environment["ASCII_DEEP_SPACE_ASTRONAUT_NOW"] != nil
@@ -138,7 +142,7 @@ final class Astronaut: Layer {
         let y = Float(f.rows) * rowFrac + bow * sin(.pi * s) + 0.5 * sin(TAU * t / 6.3)
 
         // the centre in 3D: far behind the planet, so the planet and rings hide it
-        let depth = f.cam.depth(geometry.center) + depthOff
+        let depth = fixedDepth ?? (f.cam.depth(geometry.center) + depthOff)
         let centre = f.cam.pos + f.cam.ray(x, y) * depth
         let sh = geometry.shadow(centre, sun: f.sun)
         let k = brightness * fade
