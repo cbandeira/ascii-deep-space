@@ -163,7 +163,9 @@ if settings.music && !noMusic {
         ?? "\(NSHomeDirectory())/.local/share/ascii-deep-space"
     let here = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
         .deletingLastPathComponent().appendingPathComponent("../../Resources").path
-    if let path = ["\(data)/ambient.m4a", "\(here)/ambient.m4a"].first(where: FileManager.default.fileExists) {
+    // the per-user install, the Debian package, then the source tree
+    let places = ["\(data)/ambient.m4a", "/usr/share/ascii-deep-space/ambient.m4a", "\(here)/ambient.m4a"]
+    if let path = places.first(where: FileManager.default.fileExists) {
         music.start(path: path, volume: settings.volume)
     }
 }

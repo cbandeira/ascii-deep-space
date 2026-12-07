@@ -31,7 +31,10 @@ except (ImportError, ValueError):
 
 APP = "ascii-deep-space"
 UNIT = "ascii-deep-space-idle.service"
+# The per-user install (install.sh) wins over the Debian package.
 DATA_DIR = os.path.expanduser("~/.local/share/ascii-deep-space")
+if not os.path.isdir(DATA_DIR):
+    DATA_DIR = "/usr/share/ascii-deep-space"
 # Monochrome symbol for the panel: white on a dark theme, black on a light one.
 # The colour app icon is the fallback.
 ICON_LIGHT = os.path.join(DATA_DIR, "tray-icon.svg")

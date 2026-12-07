@@ -23,6 +23,7 @@ is reviewed and approved before the next one starts.
   with tidal arms and a hot spot, eccentric orbits seen near the orbital plane
   so the stars eclipse each other, a faint circumbinary dust ring and a planet
   going round both stars.
+- A Debian package (`Linux/build-deb.sh`), published with each release.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
@@ -38,8 +39,6 @@ visibly repeats, and under 8 ms per frame at the default character size.
 
 ## Other work
 
-- **Debian package:** a `.deb` that installs the program, the idle launcher and
-  the tray icon (postponed).
 - **Scene changes during a long run:** today a scene is drawn once per start;
   the saver could cross-fade to another scene every so often.
 - **Per-scene options in the tray menu:** the menu covers the global settings

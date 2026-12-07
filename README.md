@@ -30,13 +30,35 @@ license). From the Reef come the character rasterizer with depth, the camera,
 the glow pipeline, the music generator and the base of the Linux port (SDL2,
 idle launcher).
 
-## Requirements
+## Installation
 
-- Zorin OS 18 / Ubuntu 24.04 or a derivative, GNOME session (Wayland or X11)
+It runs on Zorin OS 18 / Ubuntu 24.04 or a derivative, in a GNOME session
+(Wayland or X11), on x86-64.
+
+### Debian package
+
+Download the `.deb` from the
+[latest release](https://github.com/cbandeira/ascii-deep-space/releases/latest)
+and install it:
+
+```sh
+sudo apt install ./ascii-deep-space_1.0.0_amd64.deb
+```
+
+It installs the program in `/usr/bin`, the music and icons in
+`/usr/share/ascii-deep-space`, the menu entry, the tray icon (started at
+login) and the idle launcher service, enabled for every user. Log out and in
+again to start the service and the tray icon. To remove it:
+`sudo apt remove ascii-deep-space` (your settings are kept).
+
+To build the package yourself, with the build requirements below:
+`Linux/build-deb.sh 1.0.0`, which writes it to `build/`.
+
+### From source
+
+Requirements:
 - Swift 6 (via [swiftly](https://www.swift.org/install/linux/), choosing the Ubuntu 24.04 platform)
 - `sudo apt install libsdl2-dev libsdl2-ttf-dev mpv`
-
-## Installation
 
 ```sh
 Linux/install.sh
@@ -49,7 +71,8 @@ The script builds the program and installs everything under `~/.local`:
 - the `ascii-deep-space-idle` service, which starts the saver after a few minutes without input;
 - the `ascii-deep-space-tray` tray icon, which starts with the session (see below).
 
-To remove it all: `Linux/uninstall.sh` (your settings are kept).
+To remove it all: `Linux/uninstall.sh` (your settings are kept). The per-user
+install takes precedence over the Debian package if both are present.
 
 If ASCII Reef is installed too, turn its service off so the two do not start
 together:
@@ -195,7 +218,7 @@ it by hand: `ascii-deep-space-tray`.
 | `Sources/DeepSpace/Space/Stream.swift` | the gas falling from the giant's tip onto the disc |
 | `Sources/DeepSpace/Space/Circumbinary.swift` | the dust ring and the planet going round both stars |
 | `Sources/DeepSpace/App/` | SDL2 window, renderer (gradient, glow, glyph atlas), settings, music |
-| `Linux/` | idle launcher, tray icon, installer, desktop entries |
+| `Linux/` | idle launcher, tray icon, installer, Debian package script, desktop entries |
 | `Music/generate.swift` | generates the `Resources/ambient.m4a` soundtrack |
 
 The planets, rings and moons are ray traced in every cell: analytic spheres and
