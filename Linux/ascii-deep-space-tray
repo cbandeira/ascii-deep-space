@@ -4,7 +4,8 @@
 Controls the idle launcher (idle.conf) and the saver's preferences
 (settings.json). Both files and the service state are read again every 3 s,
 so changes made by hand show up in the menu. Uses only the standard library
-and gi. The menu itself is in Brazilian Portuguese.
+and gi. The menu is in English or Brazilian Portuguese: chosen in the
+Idioma / Language submenu, and by default from the user's country.
 """
 
 import fcntl
@@ -40,12 +41,92 @@ ICON_FALLBACK = "preferences-desktop-screensaver"
 IDLE_KEY = "IDLE_MINUTES"
 LAST_KEY = "LAST_IDLE_MINUTES"
 DEFAULT_MINUTES = 5
-MINUTE_CHOICES = [(1, "1 minuto"), (2, "2 minutos"), (5, "5 minutos"), (10, "10 minutos"),
-                  (15, "15 minutos"), (30, "30 minutos"), (60, "1 hora")]
-SCENE_CHOICES = [("random", "Aleatória"), ("ringed", "Ringed World"), ("solar", "Solar System"),
-                 ("nebula", "Nebula")]
+# Labels are keys of STRINGS.
+MINUTE_CHOICES = [(1, "min_1"), (2, "min_2"), (5, "min_5"), (10, "min_10"),
+                  (15, "min_15"), (30, "min_30"), (60, "hour_1")]
+SCENE_CHOICES = [("random", "scene_random"), ("ringed", "scene_ringed"),
+                 ("solar", "scene_solar"), ("nebula", "scene_nebula")]
+# "auto" = by country; "pt" and "en" are fixed. Stored as "language" in settings.json.
+LANGUAGES = ("auto", "pt", "en")
+LANGUAGE_CHOICES = [("auto", "lang_auto"), ("pt", "lang_pt"), ("en", "lang_en")]
+# Locale variables read for the country, in this order; the first one set wins.
+LOCALE_VARS = ("LC_ALL", "LC_MONETARY", "LC_TIME", "LC_ADDRESS", "LC_TELEPHONE",
+               "LC_PAPER", "LC_MEASUREMENT", "LANG")
+# Returned by load_settings for a file that is JSON but not an object. The tray shows it translated.
+NOT_OBJECT_ERROR = "the file must contain a JSON object"
 IDLE_HEADER = ["# ASCII Deep Space idle launcher. Shell syntax.",
                "# Minutes of inactivity before the saver starts. 0 disables the launcher."]
+
+STRINGS = {
+    "pt": {
+        "on": "Protetor de tela ligado",
+        "idle": "Tempo de inatividade",
+        "min_1": "1 minuto",
+        "min_2": "2 minutos",
+        "min_5": "5 minutos",
+        "min_10": "10 minutos",
+        "min_15": "15 minutos",
+        "min_30": "30 minutos",
+        "hour_1": "1 hora",
+        "min_n": "{n} minutos",
+        "scene": "Cena",
+        "scene_random": "Aleatória",
+        "scene_ringed": "Ringed World",
+        "scene_solar": "Solar System",
+        "scene_nebula": "Nebula",
+        "music": "Música",
+        "show_now": "Mostrar agora",
+        "preview": "Pré-visualizar numa janela",
+        "service_on": "Serviço ativo",
+        "service_off": "Serviço parado",
+        "start_service": "Iniciar serviço",
+        "quit": "Sair",
+        "language_menu": "Idioma / Language",
+        "lang_auto": "Automático (pelo país)",
+        "lang_pt": "Português",
+        "lang_en": "English",
+        "idle_write_error": "Não consegui gravar idle.conf: {e}",
+        "settings_invalid": "settings.json inválido: {e}",
+        "settings_write_error": "Não consegui gravar settings.json: {e}",
+        "start_app_error": "Não consegui iniciar o {app}: {e}",
+        "start_service_error": "Não consegui iniciar o serviço: {e}",
+        "not_object": "o arquivo precisa conter um objeto JSON",
+    },
+    "en": {
+        "on": "Screensaver on",
+        "idle": "Idle time",
+        "min_1": "1 minute",
+        "min_2": "2 minutes",
+        "min_5": "5 minutes",
+        "min_10": "10 minutes",
+        "min_15": "15 minutes",
+        "min_30": "30 minutes",
+        "hour_1": "1 hour",
+        "min_n": "{n} minutes",
+        "scene": "Scene",
+        "scene_random": "Random",
+        "scene_ringed": "Ringed World",
+        "scene_solar": "Solar System",
+        "scene_nebula": "Nebula",
+        "music": "Music",
+        "show_now": "Show now",
+        "preview": "Preview in a window",
+        "service_on": "Service running",
+        "service_off": "Service stopped",
+        "start_service": "Start service",
+        "quit": "Quit",
+        "language_menu": "Idioma / Language",
+        "lang_auto": "Automatic (by country)",
+        "lang_pt": "Português",
+        "lang_en": "English",
+        "idle_write_error": "Could not write idle.conf: {e}",
+        "settings_invalid": "settings.json is not valid: {e}",
+        "settings_write_error": "Could not write settings.json: {e}",
+        "start_app_error": "Could not start {app}: {e}",
+        "start_service_error": "Could not start the service: {e}",
+        "not_object": "the file must contain a JSON object",
+    },
+}
 
 
 # ---- file helpers (no Gtk here, so they can be tested alone) ----------------
@@ -140,12 +221,39 @@ def load_settings(path):
     except (OSError, ValueError) as e:
         return None, str(e)
     if not isinstance(data, dict):
-        return None, "o arquivo precisa conter um objeto JSON"
+        return None, NOT_OBJECT_ERROR
     return data, None
 
 
 def save_settings(path, data):
     atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def language_setting(settings):
+    """The stored choice: 'auto', 'pt' or 'en'. Missing or anything else counts as 'auto'."""
+    value = settings.get("language")
+    return value if value in LANGUAGES else "auto"
+
+
+def detect_country(environ=None):
+    """Two-letter country code from the first locale variable that is set (LOCALE_VARS),
+    e.g. 'BR' for pt_BR.UTF-8. None when that variable has no country."""
+    env = os.environ if environ is None else environ
+    for var in LOCALE_VARS:
+        value = env.get(var, "")
+        # "C" and "POSIX" (also "C.UTF-8") mean no locale was chosen.
+        if not value or value.split(".")[0] in ("C", "POSIX"):
+            continue
+        m = re.match(r"[^_.@]*_([^.@]+)", value)
+        return m.group(1).upper() if m else None
+    return None
+
+
+def resolve_language(setting, environ=None):
+    """'pt' or 'en'. A fixed setting wins; 'auto' gives pt for Brazil and en for anywhere else."""
+    if setting in ("pt", "en"):
+        return setting
+    return "pt" if detect_country(environ) == "BR" else "en"
 
 
 def light_theme():
@@ -197,18 +305,27 @@ class Tray:
         self._shown = None       # state the widgets show now
         self._procs = []         # started savers, reaped in refresh()
         self._value_of = {}      # radio item -> the value it stands for
+        self._retired_menu = None  # previous menu, kept alive after a language change
         self.indicator = None
+        state, _err = self.read_state()
+        self.lang = state["lang"]  # language the menu is built in: 'pt' or 'en'
         self._build_menu()
         self.refresh()
 
+    def tr(self, key, **fmt):
+        """Text of key in the menu language, with {placeholders} filled in."""
+        text = STRINGS[self.lang][key]
+        return text.format(**fmt) if fmt else text
+
     def _build_menu(self):
         self.menu = Gtk.Menu()
+        self._value_of = {}
 
-        self.item_on = Gtk.CheckMenuItem(label="Protetor de tela ligado")
+        self.item_on = Gtk.CheckMenuItem(label=self.tr("on"))
         self.item_on.connect("toggled", self._on_enabled_toggled)
         self.menu.append(self.item_on)
 
-        time_item = Gtk.MenuItem(label="Tempo de inatividade")
+        time_item = Gtk.MenuItem(label=self.tr("idle"))
         self.time_menu = Gtk.Menu()
         time_item.set_submenu(self.time_menu)
         self.minute_items = self._add_radios(self.time_menu, MINUTE_CHOICES, self._on_minutes_toggled)
@@ -221,23 +338,30 @@ class Tray:
         self.time_menu.append(self.extra_minutes)
         self.menu.append(time_item)
 
-        scene_item = Gtk.MenuItem(label="Cena")
+        scene_item = Gtk.MenuItem(label=self.tr("scene"))
         scene_menu = Gtk.Menu()
         scene_item.set_submenu(scene_menu)
         self.scene_items = self._add_radios(scene_menu, SCENE_CHOICES, self._on_scene_toggled)
         self.menu.append(scene_item)
 
-        self.item_music = Gtk.CheckMenuItem(label="Música")
+        self.item_music = Gtk.CheckMenuItem(label=self.tr("music"))
         self.item_music.connect("toggled", self._on_music_toggled)
         self.menu.append(self.item_music)
 
+        language_item = Gtk.MenuItem(label=self.tr("language_menu"))
+        language_menu = Gtk.Menu()
+        language_item.set_submenu(language_menu)
+        self.language_items = self._add_radios(language_menu, LANGUAGE_CHOICES,
+                                               self._on_language_toggled)
+        self.menu.append(language_item)
+
         self.menu.append(Gtk.SeparatorMenuItem())
 
-        show_now = Gtk.MenuItem(label="Mostrar agora")
+        show_now = Gtk.MenuItem(label=self.tr("show_now"))
         show_now.connect("activate", self._on_show_now)
         self.menu.append(show_now)
 
-        preview = Gtk.MenuItem(label="Pré-visualizar numa janela")
+        preview = Gtk.MenuItem(label=self.tr("preview"))
         preview.connect("activate", lambda _i: self._spawn(["--window"]))
         self.menu.append(preview)
 
@@ -247,22 +371,22 @@ class Tray:
         self.item_status.set_sensitive(False)
         self.menu.append(self.item_status)
 
-        self.item_start = Gtk.MenuItem(label="Iniciar serviço")
+        self.item_start = Gtk.MenuItem(label=self.tr("start_service"))
         self.item_start.connect("activate", self._on_start_service)
         self.menu.append(self.item_start)
 
-        quit_item = Gtk.MenuItem(label="Sair")
+        quit_item = Gtk.MenuItem(label=self.tr("quit"))
         quit_item.connect("activate", lambda _i: Gtk.main_quit())
         self.menu.append(quit_item)
 
         self.menu.show_all()
 
     def _add_radios(self, menu, choices, handler):
-        """One radio per (value, label), all in one group. Returns {value: item}."""
+        """One radio per (value, label key), all in one group. Returns {value: item}."""
         items = {}
         group = None
-        for value, label in choices:
-            radio = Gtk.RadioMenuItem.new_with_label_from_widget(group, label)
+        for value, key in choices:
+            radio = Gtk.RadioMenuItem.new_with_label_from_widget(group, self.tr(key))
             if group is None:
                 group = radio
             self._value_of[radio] = value
@@ -270,6 +394,20 @@ class Tray:
             menu.append(radio)
             items[value] = radio
         return items
+
+    def _rebuild_menu(self, lang):
+        """Builds the whole menu again in lang and puts it on the indicator."""
+        self.lang = lang
+        # The old menu may still be inside one of its own signal handlers: keep it alive.
+        self._retired_menu = self.menu
+        was_updating = self._updating
+        self._updating = True  # building creates radios; nothing here may be written back
+        try:
+            self._build_menu()
+        finally:
+            self._updating = was_updating
+        if self.indicator is not None:
+            self.indicator.set_menu(self.menu)
 
     # -- reading ---------------------------------------------------------------
 
@@ -289,16 +427,22 @@ class Tray:
             state["scene"] = scene if scene in dict(SCENE_CHOICES) else "random"
             music = settings.get("music", True)
             state["music"] = music if isinstance(music, bool) else True
+            state["language"] = language_setting(settings)
         else:
             # Keep what is shown; the error is reported when the user changes something.
-            prev = self._shown or {"scene": "random", "music": True}
+            prev = self._shown or {"scene": "random", "music": True, "language": "auto"}
             state["scene"] = prev["scene"]
             state["music"] = prev["music"]
+            state["language"] = prev["language"]
+        state["lang"] = resolve_language(state["language"])
         return state, err
 
     def refresh(self, *_):
         """Timer callback: re-reads the files and updates the widgets if anything changed."""
         state, _err = self.read_state()
+        if state["lang"] != self.lang:
+            self._rebuild_menu(state["lang"])
+            self._shown = None  # the new widgets have no state yet: set them all
         if state != self._shown:
             self._apply(state)
         self._procs = [p for p in self._procs if p.poll() is None]
@@ -312,7 +456,9 @@ class Tray:
             self._show_minutes(st["idle"] if st["idle"] > 0 else st["last"])
             self.item_music.set_active(st["music"])
             self.scene_items[st["scene"]].set_active(True)
-            self.item_status.set_label("Serviço ativo" if st["service"] else "Serviço parado")
+            self.language_items[st["language"]].set_active(True)
+            self.item_status.set_label(self.tr("service_on") if st["service"]
+                                       else self.tr("service_off"))
             self.item_start.set_visible(not st["service"])
         finally:
             self._updating = False
@@ -323,7 +469,8 @@ class Tray:
             self.minute_items[minutes].set_active(True)
             self.extra_minutes.hide()
             return
-        self.extra_minutes.set_label("1 minuto" if minutes == 1 else f"{minutes} minutos")
+        self.extra_minutes.set_label(self.tr("min_1") if minutes == 1
+                                     else self.tr("min_n", n=minutes))
         self._value_of[self.extra_minutes] = minutes
         self.time_menu.reorder_child(self.extra_minutes,
                                      sum(1 for m, _ in MINUTE_CHOICES if m < minutes))
@@ -356,6 +503,11 @@ class Tray:
             return
         self._write_settings("scene", self._value_of[item])
 
+    def _on_language_toggled(self, item):
+        if self._updating or not item.get_active():
+            return
+        self._write_settings("language", self._value_of[item])
+
     def _on_music_toggled(self, item):
         if self._updating:
             return
@@ -365,20 +517,22 @@ class Tray:
         try:
             update_idle_conf(self.conf_path, values)
         except OSError as e:
-            self._fail(f"Não consegui gravar idle.conf: {e}")
+            self._fail(self.tr("idle_write_error", e=e))
             return
         self.refresh()
 
     def _write_settings(self, key, value):
         data, err = load_settings(self.settings_path)
         if err is not None:
-            self._fail(f"settings.json inválido: {err}")
+            if err == NOT_OBJECT_ERROR:
+                err = self.tr("not_object")
+            self._fail(self.tr("settings_invalid", e=err))
             return
         data[key] = value
         try:
             save_settings(self.settings_path, data)
         except OSError as e:
-            self._fail(f"Não consegui gravar settings.json: {e}")
+            self._fail(self.tr("settings_write_error", e=e))
             return
         self.refresh()
 
@@ -401,7 +555,7 @@ class Tray:
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL)
         except OSError as e:
-            self._message(f"Não consegui iniciar o {APP}: {e}")
+            self._message(self.tr("start_app_error", app=APP, e=e))
             return
         self._procs.append(proc)
 
@@ -418,10 +572,10 @@ class Tray:
             r = subprocess.run(["systemctl", "--user", "enable", "--now", UNIT],
                                capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.SubprocessError) as e:
-            self._message(f"Não consegui iniciar o serviço: {e}")
+            self._message(self.tr("start_service_error", e=e))
         else:
             if r.returncode != 0:
-                self._message(f"Não consegui iniciar o serviço:\n{r.stderr.strip()}")
+                self._message(self.tr("start_service_error", e=r.stderr.strip()))
         self.refresh()
 
     def make_indicator(self):
@@ -460,6 +614,8 @@ def main(argv):
         print(f"last_minutes={st['last']}")
         print(f"scene={st['scene']}")
         print(f"music={str(st['music']).lower()}")
+        print(f"language={st['language']}")
+        print(f"resolved_language={st['lang']}")
         print(f"service_active={str(st['service']).lower()}")
         print(f"settings_error={err or 'none'}")
         return 0

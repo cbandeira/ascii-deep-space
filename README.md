@@ -87,16 +87,16 @@ Logs: `journalctl --user -u ascii-deep-space-idle -f`.
 `ascii-deep-space-tray` puts a monochrome ringed planet in the panel's tray
 (on Zorin, at the right end of the taskbar). It needs a GNOME tray extension
 (on Zorin OS, zorin-appindicator) and `sudo apt install gir1.2-ayatanaappindicator3-0.1`.
-The icon is white on a dark theme and black on a light one. The menu is in
-Brazilian Portuguese:
+The icon is white on a dark theme and black on a light one. The menu:
 
-- **Protetor de tela ligado** (saver on): turns idle activation on or off. Turning it off keeps the current time for next time.
-- **Tempo de inatividade** (idle time): minutes without input before the saver starts.
-- **Cena** (scene): Aleatória (random), Ringed World, Solar System or Nebula.
-- **Música** (music): turns the soundtrack on or off.
-- **Mostrar agora** (show now): starts the saver fullscreen, after 1.5 s so that the menu can close first.
-- **Pré-visualizar numa janela** (preview in a window): starts the saver in a window.
-- **Serviço ativo / parado** (service running / stopped): the state of `ascii-deep-space-idle`. When it is stopped, **Iniciar serviço** starts it.
+- **Screensaver on:** turns idle activation on or off. Turning it off keeps the current time for next time.
+- **Idle time:** minutes without input before the saver starts.
+- **Scene:** Random, Ringed World, Solar System or Nebula.
+- **Music:** turns the soundtrack on or off.
+- **Idioma / Language:** the menu's language, English or Brazilian Portuguese. **Automatic** follows the country of the desktop's regional settings: Portuguese in Brazil, English anywhere else.
+- **Show now:** starts the saver fullscreen, after 1.5 s so that the menu can close first.
+- **Preview in a window:** starts the saver in a window.
+- **Service running / stopped:** the state of `ascii-deep-space-idle`. When it is stopped, **Start service** starts it.
 
 The icon starts with the session (an entry in `~/.config/autostart`). To start
 it by hand: `ascii-deep-space-tray`.
@@ -107,7 +107,7 @@ it by hand: `ascii-deep-space-tray`.
 
 ```json
 {
-  "music": true, "volume": 0.6, "hud": false, "fps": 30, "charSize": 1.0,
+  "music": true, "volume": 0.6, "hud": false, "fps": 30, "charSize": 1.0, "language": "auto",
   "scene": "random", "randomScenes": ["ringed", "solar", "nebula"],
   "ringed": { "moons": 2, "meteors": true, "astronaut": true, "dust": true, "nebula": 1.0 },
   "solar": { "belt": true, "comet": true, "meteors": true, "astronaut": true, "dust": true, "nebula": 0.35 },
@@ -122,6 +122,7 @@ it by hand: `ascii-deep-space-tray`.
 | `fps` | `30` | 30 or 60 frames per second |
 | `charSize` | `1.0` | character size (0.25–2); smaller gives a finer grid and more CPU |
 | `scene` | `random` | `ringed`, `solar`, `nebula` or `random` |
+| `language` | `auto` | language of the tray menu: `auto` (by country), `en` or `pt` |
 | `randomScenes` | all | the scenes `random` picks from |
 | `ringed.moons` | `2` | moons (0–3) |
 | `ringed.meteors` | `true` | meteors, shooting stars and comets |
@@ -169,9 +170,10 @@ of another correctly. The contract between the parts is in
 
 ### New scene
 
-To add a scene (`Black Hole`, `Deep Space`, `Binary Stars`), write a
-`World` with its layers, add the case to `SpaceKind` and to `SceneChoice`, and
-create the scene in `SpaceScene.init`.
+To add a scene, write a `World` with its layers, add the case to `SpaceKind`
+and to `SceneChoice`, and create the scene in `SpaceScene.init`. The planned
+scenes (Black Hole, Deep Space, Binary Stars) and the rest of what is left to
+do are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### Music
 
