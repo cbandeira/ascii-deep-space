@@ -86,10 +86,13 @@ struct GiantGeometry {
     var axis = V3(0, 1, 0)
     var ringInner: Float = 1.28
     var ringOuter: Float = 2.36
+    /// false for a body that shines itself (a star): then nothing is in its shadow
+    var castsShadow = true
 
     /// How much of the sun the planet hides from `p`: 0 in full light, 1 in
     /// its shadow, with a narrow soft edge.
     func shadow(_ p: V3, sun: V3) -> Float {
+        if !castsShadow { return 0 }
         let rel = p - center
         let along = simd_dot(rel, sun)
         if along > 0 { return 0 }  // on the sunny side
@@ -123,7 +126,7 @@ protocol World: AnyObject {
 }
 
 enum SpaceKind: String, CaseIterable {
-    case ringed
+    case ringed, solar
 }
 
 /// Runs a world and turns each frame into what the renderer shows: a character
@@ -161,7 +164,7 @@ final class SpaceScene {
     private(set) var charCount = 0
 
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SpaceKind = .ringed, density: Float = 1,
-         options: RingedOptions = RingedOptions()) {
+         options: RingedOptions = RingedOptions(), solar: SolarOptions = SolarOptions()) {
         self.cols = max(cols, 8)
         self.rows = max(rows, 4)
         self.kind = kind
@@ -179,6 +182,9 @@ final class SpaceScene {
         case .ringed:
             world = RingedWorld(cols: self.cols, rows: self.rows, cellAspect: cellAspect, density: density,
                                 seed: seed, options: options)
+        case .solar:
+            world = SolarWorld(cols: self.cols, rows: self.rows, cellAspect: cellAspect, density: density,
+                               seed: seed, options: solar)
         }
         // let everything find its feet before the first frame
         for _ in 0..<60 { tick(1 / 60) }

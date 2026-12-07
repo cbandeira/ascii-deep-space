@@ -36,6 +36,21 @@ This file is the contract between the parts. Read it before you write a layer.
 - Cells are twice as tall as they are wide. `Camera.project` and `Camera.ray`
   already account for that.
 
+## The Solar System scene
+
+- `Space/SolarWorld.swift`. The star, radius `Solar.starRadius` (1.15), sits at
+  the origin and is the only light: a point at `p` is lit from
+  `Solar.toStar(p)`, not from `f.sun`. Faces turned away from the star are deep
+  blue and cyan, dim but visible, as in the ringed world.
+- The orbits lie close to the plane y = 0 (`Solar.ecliptic` is its normal).
+  Orbit radii run from about 2 to `Solar.outerOrbit` (8.6); the asteroid belt
+  fills `Solar.beltInner`…`Solar.beltOuter` (5.5…6.3). Something on an orbit of
+  radius `a` goes round in `Solar.period(a)` seconds (90 s at a = 2).
+- The eye is 26 units from the star, about 24° above the plane, and goes round
+  the system once in 40 minutes. The whole outermost orbit fits the picture:
+  at 214×60 cells a world unit is about 10 columns and 5 rows wide at the star's
+  distance, more on the near side, less on the far side.
+
 ## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
 
 ```swift

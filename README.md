@@ -1,10 +1,15 @@
 # ASCII Deep Space
 
 Protetor de tela para Linux com tema espacial:
-um pequeno universo vivo desenhado só com caracteres de texto. Um planeta gasoso
-com anéis, luas, nebulosa, estrelas, poeira cósmica, meteoros, cometas e, de vez
-em quando, um astronauta passando ao fundo. Tem trilha ambiente
-gerada por código.
+um pequeno universo vivo desenhado só com caracteres de texto, com trilha
+ambiente gerada por código. De vez em quando um astronauta passa ao
+fundo. Há duas cenas:
+
+- **Ringed World:** um planeta gasoso com anéis e luas, na frente de uma
+  nebulosa, com estrelas, poeira cósmica, meteoros e cometas.
+- **Solar System:** uma estrela no centro e seis planetas, cada um na sua
+  órbita, com luas, um cinturão de asteroides e, de vez em quando, um cometa
+  com a cauda apontada para longe da estrela.
 
 Nada aqui é vídeo. A cena é simulada e calculada a cada frame numa grade de
 caracteres, com buffer de profundidade, iluminação e brilho de fósforo, então
@@ -48,6 +53,7 @@ systemctl --user disable --now ascii-reef-idle.service
 ascii-deep-space               # tela cheia; qualquer tecla, clique ou movimento fecha
 ascii-deep-space --window      # numa janela (Esc ou q fecha)
 ascii-deep-space --no-music
+ascii-deep-space --scene solar  # uma cena específica (ringed, solar ou random)
 ascii-deep-space --text        # um frame como texto puro
 ascii-deep-space --frame f.bmp --at 60 --seed 7   # um frame em imagem, aos 60 s
 ```
@@ -80,8 +86,9 @@ Logs: `journalctl --user -u ascii-deep-space-idle -f`.
 ```json
 {
   "music": true, "volume": 0.6, "hud": false, "fps": 30, "charSize": 1.0,
-  "scene": "random", "randomScenes": ["ringed"],
-  "ringed": { "moons": 2, "meteors": true, "astronaut": true, "dust": true, "nebula": 1.0 }
+  "scene": "random", "randomScenes": ["ringed", "solar"],
+  "ringed": { "moons": 2, "meteors": true, "astronaut": true, "dust": true, "nebula": 1.0 },
+  "solar": { "belt": true, "comet": true, "meteors": true, "astronaut": true, "dust": true, "nebula": 0.35 }
 }
 ```
 
@@ -91,13 +98,17 @@ Logs: `journalctl --user -u ascii-deep-space-idle -f`.
 | `hud` | `false` | linha de status no canto (caracteres, fps) |
 | `fps` | `30` | 30 ou 60 quadros por segundo |
 | `charSize` | `1.0` | tamanho dos caracteres (0.25–2); menor dá grade mais fina e mais CPU |
-| `scene` | `random` | `ringed` ou `random` |
+| `scene` | `random` | `ringed`, `solar` ou `random` |
 | `randomScenes` | todas | entre quais cenas o `random` sorteia |
 | `ringed.moons` | `2` | luas (0–3) |
 | `ringed.meteors` | `true` | meteoros, estrelas cadentes e cometas |
 | `ringed.astronaut` | `true` | um astronauta de vez em quando |
 | `ringed.dust` | `true` | poeira cósmica em primeiro plano |
 | `ringed.nebula` | `1.0` | brilho da nebulosa (0–2) |
+| `solar.belt` | `true` | cinturão de asteroides |
+| `solar.comet` | `true` | o cometa em órbita alongada |
+| `solar.meteors`, `solar.astronaut`, `solar.dust` | `true` | como no `ringed` |
+| `solar.nebula` | `0.35` | brilho da nebulosa (0–2) |
 
 ## Como funciona
 
@@ -114,6 +125,11 @@ Logs: `journalctl --user -u ascii-deep-space-idle -f`.
 | `Sources/DeepSpace/Space/Dust.swift` | poeira em várias profundidades (paralaxe) |
 | `Sources/DeepSpace/Space/Meteors.swift` | estrelas cadentes e cometas |
 | `Sources/DeepSpace/Space/Astronaut.swift` | o astronauta, desenhado em caracteres |
+| `Sources/DeepSpace/Space/SolarWorld.swift` | a cena Solar System: câmera girando devagar em volta do sistema, enquadramento e camadas |
+| `Sources/DeepSpace/Space/Star.swift` | a estrela: granulação, manchas, coroa pontilhada |
+| `Sources/DeepSpace/Space/Planets.swift` | os seis planetas, suas luas e as órbitas pontilhadas |
+| `Sources/DeepSpace/Space/Belt.swift` | o cinturão de asteroides, em órbitas keplerianas |
+| `Sources/DeepSpace/Space/Comet.swift` | o cometa: órbita elíptica, cauda de íons e cauda de poeira |
 | `Sources/DeepSpace/App/` | janela SDL2, renderizador (gradiente, brilho, atlas de glifos), configurações, música |
 | `Music/generate.swift` | gera a trilha `Resources/ambient.m4a` |
 
@@ -124,7 +140,7 @@ passa na frente do outro corretamente. O contrato entre as partes está em
 
 ### Nova cena
 
-Para criar uma cena (`Solar System`, `Nebula`, `Black Hole`, `Deep Space`,
+Para criar uma cena (`Nebula`, `Black Hole`, `Deep Space`,
 `Binary Stars`), escreva um `World` com suas camadas, acrescente o caso em
 `SpaceKind` e em `SceneChoice` e crie a cena em `SpaceScene.init`.
 

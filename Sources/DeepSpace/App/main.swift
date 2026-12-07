@@ -6,7 +6,7 @@ import Foundation
 // MARK: arguments
 
 let usage = """
-    usage: ascii-deep-space [--scene ringed|random] [--window] [--no-music]
+    usage: ascii-deep-space [--scene ringed|solar|random] [--window] [--no-music]
                             [--text] [--frame FILE.bmp] [--size WxH]
 
       --scene     the scene to show (default: from settings.json, else random)
@@ -76,6 +76,7 @@ let settings = AppSettings.load()
 let kind: SpaceKind = {
     switch askedScene ?? settings.scene {
     case .ringed: return .ringed
+    case .solar: return .solar
     case .random: return settings.randomScenes.randomElement() ?? .ringed
     }
 }()
@@ -83,7 +84,7 @@ let kind: SpaceKind = {
 func newScene(cols: Int, rows: Int, cellAspect: Float, density: Float) -> SpaceScene {
     let scene = SpaceScene(cols: cols, rows: rows, cellAspect: cellAspect,
                            seed: fixedSeed ?? UInt64.random(in: 1...UInt64.max >> 1), kind: kind, density: density,
-                           options: settings.ringed)
+                           options: settings.ringed, solar: settings.solar)
     scene.showHUD = settings.hud
     return scene
 }

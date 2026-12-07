@@ -35,7 +35,11 @@ final class Meteors: Layer {
     private var streak: Streak?
     private var comet: Comet?
 
-    init(seed: UInt64) {
+    /// false where the scene has a comet of its own (the solar system)
+    private let comets: Bool
+
+    init(seed: UInt64, comets: Bool = true) {
+        self.comets = comets
         rng = RNG(seed)
         // for testing: a meteor one second and a comet two seconds after the first
         // frame. The scene is already 1 s old when it is shown (its warm-up), hence 2 and 3.
@@ -51,7 +55,7 @@ final class Meteors: Layer {
             spawnStreak(time)
             nextStreak = time + rng.range(25, 80)
         }
-        if comet == nil && time >= nextComet {
+        if comets && comet == nil && time >= nextComet {
             spawnComet(time)
             nextComet = time + rng.range(180, 420)
         }

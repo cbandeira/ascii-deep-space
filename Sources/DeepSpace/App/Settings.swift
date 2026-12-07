@@ -2,7 +2,7 @@ import Foundation
 
 /// Which scene the saver shows: one of them every time, or one drawn at random.
 enum SceneChoice: String, CaseIterable {
-    case ringed, random
+    case ringed, solar, random
 }
 
 /// What the user can change, from ~/.config/ascii-deep-space/settings.json.
@@ -19,6 +19,7 @@ struct AppSettings {
     var charSize: Float = 1
     var fps = 30
     var ringed = RingedOptions()
+    var solar = SolarOptions()
 
     static var path: String {
         let env = ProcessInfo.processInfo.environment
@@ -57,6 +58,14 @@ struct AppSettings {
             if let v = r.dust { ringed.dust = v }
             if let v = r.nebula { ringed.nebula = clampf(v, 0, 2) }
         }
+        if let s = p.solar {
+            if let v = s.belt { solar.belt = v }
+            if let v = s.comet { solar.comet = v }
+            if let v = s.meteors { solar.meteors = v }
+            if let v = s.astronaut { solar.astronaut = v }
+            if let v = s.dust { solar.dust = v }
+            if let v = s.nebula { solar.nebula = clampf(v, 0, 2) }
+        }
     }
 
     private struct Patch: Decodable {
@@ -68,10 +77,20 @@ struct AppSettings {
         var charSize: Float?
         var fps: Int?
         var ringed: RingedPatch?
+        var solar: SolarPatch?
     }
 
     private struct RingedPatch: Decodable {
         var moons: Int?
+        var meteors: Bool?
+        var astronaut: Bool?
+        var dust: Bool?
+        var nebula: Float?
+    }
+
+    private struct SolarPatch: Decodable {
+        var belt: Bool?
+        var comet: Bool?
         var meteors: Bool?
         var astronaut: Bool?
         var dust: Bool?
