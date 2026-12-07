@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Ícone na bandeja do ASCII Deep Space (AyatanaAppIndicator3).
+
+Controla o serviço de ociosidade (idle.conf) e as preferências do protetor
+(settings.json). Os dois arquivos e o estado do serviço são relidos a cada 3 s,
+então mudanças feitas à mão aparecem no menu. Usa só a biblioteca padrão e gi.
+"""
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk  # noqa: E402
+
+try:
+    gi.require_version("AyatanaAppIndicator3", "0.1")
+    from gi.repository import AyatanaAppIndicator3 as AppIndicator
+except (ImportError, ValueError):
+    AppIndicator = None
+
+APP = "ascii-deep-space"
+UNIT = "ascii-deep-space-idle.service"
+ICON_FILE = os.path.expanduser("~/.local/share/ascii-deep-space/icon.png")
+ICON_FALLBACK = "preferences-desktop-screensaver"
+IDLE_KEY = "IDLE_MINUTES"
+LAST_KEY = "LAST_IDLE_MINUTES"
+DEFAULT_MINUTES = 5
+MINUTE_CHOICES = [(1, "1 minuto"), (2, "2 minutos"), (5, "5 minutos"), (10, "10 minutos"),
+                  (15, "15 minutos"), (30, "30 minutos"), (60, "1 hora")]
+SCENE_CHOICES = [("random", "Aleatória"), ("ringed", "Ringed World"), ("solar", "Solar System")]
+IDLE_HEADER = ["# ASCII Deep Space idle launcher. Shell syntax.",
+               "# Minutes of inactivity before the saver starts. 0 disables the launcher."]
+
+
+# ---- file helpers (no Gtk here, so they can be tested alone) ----------------
+
+def config_dir():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, APP)
+
+
+def saver_binary():
+    return shutil.which(APP) or os.path.expanduser("~/.local/bin/" + APP)
+
+
+def parse_minutes(raw):
+    """Leading integer of a config value ('"5"', ' 5 # comment'). None when there is none."""
+    if raw is None:
+        return None
+    m = re.match(r"\s*(\d+)", raw.strip().strip("\"'"))
+    return int(m.group(1)) if m else None
+
+
+def read_lines(path):
+    """Lines of a text file, or [] when it does not exist."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def get_conf_value(lines, key):
+    """Raw value of the first active KEY= line, or None. Commented lines do not count."""
+    pattern = re.compile(r"^\s*" + key + r"=(.*)$")
+    for line in lines:
+        m = pattern.match(line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def set_conf_values(lines, values):
+    """Copy of lines with KEY=value set for each item. The first active KEY= line is
+    replaced, or the line is appended. Every other line keeps its place."""
+    out = list(lines)
+    for key, value in values.items():
+        pattern = re.compile(r"^\s*" + key + r"=")
+        for i, line in enumerate(out):
+            if pattern.match(line):
+                out[i] = f"{key}={value}"
+                break
+        else:
+            out.append(f"{key}={value}")
+    return out
+
+
+def atomic_write(path, text):
+    """Writes through a temp file in the same folder and renames it over path."""
+    folder = os.path.dirname(path) or "."
+    os.makedirs(folder, exist_ok=True)
+    try:
+        mode = os.stat(path).st_mode & 0o777
+    except FileNotFoundError:
+        mode = 0o644
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def update_idle_conf(path, values):
+    lines = read_lines(path) if os.path.exists(path) else list(IDLE_HEADER)
+    atomic_write(path, "\n".join(set_conf_values(lines, values)) + "\n")
+
+
+def load_settings(path):
+    """(dict, None) when read, ({}, None) when missing, (None, message) when invalid."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as e:
+        return None, str(e)
+    if not isinstance(data, dict):
+        return None, "o arquivo precisa conter um objeto JSON"
+    return data, None
+
+
+def save_settings(path, data):
+    atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def service_active():
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT],
+                           timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def acquire_lock():
+    """Exclusive lock kept for the life of the process. None when another tray holds it."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime and os.path.isdir(runtime):
+        path = os.path.join(runtime, "ascii-deep-space-tray.lock")
+    else:
+        path = f"/tmp/ascii-deep-space-tray-{os.getuid()}.lock"
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+# ---- the menu ----------------------------------------------------------------
+
+class Tray:
+    """Menu whose widgets follow the files. Changes made here are written back to them."""
+
+    def __init__(self):
+        self.dir = config_dir()
+        self.conf_path = os.path.join(self.dir, "idle.conf")
+        self.settings_path = os.path.join(self.dir, "settings.json")
+        self._updating = False   # True while the widgets are set from the files
+        self._shown = None       # state the widgets show now
+        self._procs = []         # started savers, reaped in refresh()
+        self._value_of = {}      # radio item -> the value it stands for
+        self.indicator = None
+        self._build_menu()
+        self.refresh()
+
+    def _build_menu(self):
+        self.menu = Gtk.Menu()
+
+        self.item_on = Gtk.CheckMenuItem(label="Protetor de tela ligado")
+        self.item_on.connect("toggled", self._on_enabled_toggled)
+        self.menu.append(self.item_on)
+
+        time_item = Gtk.MenuItem(label="Tempo de inatividade")
+        self.time_menu = Gtk.Menu()
+        time_item.set_submenu(self.time_menu)
+        self.minute_items = self._add_radios(self.time_menu, MINUTE_CHOICES, self._on_minutes_toggled)
+        # Shows a value that is not in the list. Same group, placed in order by _show_minutes.
+        self.extra_minutes = Gtk.RadioMenuItem.new_with_label_from_widget(
+            self.minute_items[MINUTE_CHOICES[0][0]], "")
+        self.extra_minutes.set_no_show_all(True)
+        self.extra_minutes.connect("toggled", self._on_minutes_toggled)
+        self._value_of[self.extra_minutes] = None
+        self.time_menu.append(self.extra_minutes)
+        self.menu.append(time_item)
+
+        scene_item = Gtk.MenuItem(label="Cena")
+        scene_menu = Gtk.Menu()
+        scene_item.set_submenu(scene_menu)
+        self.scene_items = self._add_radios(scene_menu, SCENE_CHOICES, self._on_scene_toggled)
+        self.menu.append(scene_item)
+
+        self.item_music = Gtk.CheckMenuItem(label="Música")
+        self.item_music.connect("toggled", self._on_music_toggled)
+        self.menu.append(self.item_music)
+
+        self.menu.append(Gtk.SeparatorMenuItem())
+
+        show_now = Gtk.MenuItem(label="Mostrar agora")
+        show_now.connect("activate", self._on_show_now)
+        self.menu.append(show_now)
+
+        preview = Gtk.MenuItem(label="Pré-visualizar numa janela")
+        preview.connect("activate", lambda _i: self._spawn(["--window"]))
+        self.menu.append(preview)
+
+        self.menu.append(Gtk.SeparatorMenuItem())
+
+        self.item_status = Gtk.MenuItem(label="")
+        self.item_status.set_sensitive(False)
+        self.menu.append(self.item_status)
+
+        self.item_start = Gtk.MenuItem(label="Iniciar serviço")
+        self.item_start.connect("activate", self._on_start_service)
+        self.menu.append(self.item_start)
+
+        quit_item = Gtk.MenuItem(label="Sair")
+        quit_item.connect("activate", lambda _i: Gtk.main_quit())
+        self.menu.append(quit_item)
+
+        self.menu.show_all()
+
+    def _add_radios(self, menu, choices, handler):
+        """One radio per (value, label), all in one group. Returns {value: item}."""
+        items = {}
+        group = None
+        for value, label in choices:
+            radio = Gtk.RadioMenuItem.new_with_label_from_widget(group, label)
+            if group is None:
+                group = radio
+            self._value_of[radio] = value
+            radio.connect("toggled", handler)
+            menu.append(radio)
+            items[value] = radio
+        return items
+
+    # -- reading ---------------------------------------------------------------
+
+    def read_state(self):
+        """(state, settings_error). Missing or invalid idle values count as the default."""
+        lines = read_lines(self.conf_path)
+        idle = parse_minutes(get_conf_value(lines, IDLE_KEY))
+        last = parse_minutes(get_conf_value(lines, LAST_KEY))
+        state = {
+            "idle": DEFAULT_MINUTES if idle is None else idle,
+            "last": last or DEFAULT_MINUTES,
+            "service": service_active(),
+        }
+        settings, err = load_settings(self.settings_path)
+        if err is None:
+            scene = settings.get("scene")
+            state["scene"] = scene if scene in dict(SCENE_CHOICES) else "random"
+            music = settings.get("music", True)
+            state["music"] = music if isinstance(music, bool) else True
+        else:
+            # Keep what is shown; the error is reported when the user changes something.
+            prev = self._shown or {"scene": "random", "music": True}
+            state["scene"] = prev["scene"]
+            state["music"] = prev["music"]
+        return state, err
+
+    def refresh(self, *_):
+        """Timer callback: re-reads the files and updates the widgets if anything changed."""
+        state, _err = self.read_state()
+        if state != self._shown:
+            self._apply(state)
+        self._procs = [p for p in self._procs if p.poll() is None]
+        return True
+
+    def _apply(self, st):
+        """Sets the widgets from st. The handlers ignore these changes."""
+        self._updating = True
+        try:
+            self.item_on.set_active(st["idle"] > 0)
+            self._show_minutes(st["idle"] if st["idle"] > 0 else st["last"])
+            self.item_music.set_active(st["music"])
+            self.scene_items[st["scene"]].set_active(True)
+            self.item_status.set_label("Serviço ativo" if st["service"] else "Serviço parado")
+            self.item_start.set_visible(not st["service"])
+        finally:
+            self._updating = False
+        self._shown = st
+
+    def _show_minutes(self, minutes):
+        if minutes in self.minute_items:
+            self.minute_items[minutes].set_active(True)
+            self.extra_minutes.hide()
+            return
+        self.extra_minutes.set_label("1 minuto" if minutes == 1 else f"{minutes} minutos")
+        self._value_of[self.extra_minutes] = minutes
+        self.time_menu.reorder_child(self.extra_minutes,
+                                     sum(1 for m, _ in MINUTE_CHOICES if m < minutes))
+        self.extra_minutes.set_active(True)
+        self.extra_minutes.show()
+
+    # -- writing ---------------------------------------------------------------
+
+    def _on_enabled_toggled(self, item):
+        if self._updating:
+            return
+        idle = self._shown["idle"]
+        if item.get_active():
+            values = {IDLE_KEY: self._shown["last"]}
+        else:
+            values = {IDLE_KEY: 0}
+            if idle > 0:
+                values[LAST_KEY] = idle
+        self._write_idle(values)
+
+    def _on_minutes_toggled(self, item):
+        # "toggled" fires for the radio that turns off too: act on the one that turned on.
+        if self._updating or not item.get_active():
+            return
+        minutes = self._value_of[item]
+        self._write_idle({IDLE_KEY: minutes, LAST_KEY: minutes})
+
+    def _on_scene_toggled(self, item):
+        if self._updating or not item.get_active():
+            return
+        self._write_settings("scene", self._value_of[item])
+
+    def _on_music_toggled(self, item):
+        if self._updating:
+            return
+        self._write_settings("music", item.get_active())
+
+    def _write_idle(self, values):
+        try:
+            update_idle_conf(self.conf_path, values)
+        except OSError as e:
+            self._fail(f"Não consegui gravar idle.conf: {e}")
+            return
+        self.refresh()
+
+    def _write_settings(self, key, value):
+        data, err = load_settings(self.settings_path)
+        if err is not None:
+            self._fail(f"settings.json inválido: {err}")
+            return
+        data[key] = value
+        try:
+            save_settings(self.settings_path, data)
+        except OSError as e:
+            self._fail(f"Não consegui gravar settings.json: {e}")
+            return
+        self.refresh()
+
+    def _fail(self, text):
+        """Puts the widgets back to the files' state, then shows the error."""
+        self._apply(self._shown)
+        self._message(text)
+
+    def _message(self, text):
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR,
+                                   buttons=Gtk.ButtonsType.OK, text=text)
+        dialog.run()
+        dialog.destroy()
+
+    # -- actions ---------------------------------------------------------------
+
+    def _spawn(self, args):
+        try:
+            proc = subprocess.Popen([saver_binary(), *args], start_new_session=True,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL)
+        except OSError as e:
+            self._message(f"Não consegui iniciar o {APP}: {e}")
+            return
+        self._procs.append(proc)
+
+    def _on_show_now(self, _item):
+        # The menu is still closing; wait so that its mouse movement does not end the saver.
+        GLib.timeout_add(1500, self._show_now_later)
+
+    def _show_now_later(self):
+        self._spawn([])
+        return False
+
+    def _on_start_service(self, _item):
+        try:
+            r = subprocess.run(["systemctl", "--user", "enable", "--now", UNIT],
+                               capture_output=True, text=True, timeout=30, check=False)
+        except (OSError, subprocess.SubprocessError) as e:
+            self._message(f"Não consegui iniciar o serviço: {e}")
+        else:
+            if r.returncode != 0:
+                self._message(f"Não consegui iniciar o serviço:\n{r.stderr.strip()}")
+        self.refresh()
+
+    def make_indicator(self):
+        ind = AppIndicator.Indicator.new(APP, ICON_FALLBACK,
+                                         AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+        ind.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        ind.set_title("ASCII Deep Space")
+        ind.set_icon_full(ICON_FILE if os.path.isfile(ICON_FILE) else ICON_FALLBACK,
+                          "ASCII Deep Space")
+        ind.set_menu(self.menu)
+        self.indicator = ind
+
+
+def _quit():
+    Gtk.main_quit()
+    return False
+
+
+def main(argv):
+    if "--check" in argv:
+        # Builds the menu and prints what it read, without starting Gtk.main.
+        tray = Tray()
+        st, err = tray.read_state()
+        print(f"idle_minutes={st['idle']}")
+        print(f"last_minutes={st['last']}")
+        print(f"scene={st['scene']}")
+        print(f"music={str(st['music']).lower()}")
+        print(f"service_active={str(st['service']).lower()}")
+        print(f"settings_error={err or 'none'}")
+        return 0
+
+    if AppIndicator is None:
+        print("ascii-deep-space-tray: AyatanaAppIndicator3 não encontrado. "
+              "Instale com: sudo apt install gir1.2-ayatanaappindicator3-0.1", file=sys.stderr)
+        return 1
+    lock = acquire_lock()
+    if lock is None:
+        print("ascii-deep-space-tray: already running")
+        return 0
+
+    tray = Tray()
+    tray.make_indicator()
+    GLib.timeout_add_seconds(3, tray.refresh)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, _quit)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

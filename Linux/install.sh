@@ -9,6 +9,7 @@ cd "$ROOT"
 BIN_DIR="$HOME/.local/bin"
 DATA_DIR="$HOME/.local/share/ascii-deep-space"
 APPS_DIR="$HOME/.local/share/applications"
+AUTOSTART_DIR="$HOME/.config/autostart"
 UNIT_DIR="$HOME/.config/systemd/user"
 CONF_DIR="$HOME/.config/ascii-deep-space"
 UNIT_NAME="ascii-deep-space-idle.service"
@@ -37,6 +38,8 @@ fi
 
 command -v mpv >/dev/null 2>&1 || echo "warning: mpv not found (music will be silent). sudo apt install mpv" >&2
 command -v gdbus >/dev/null 2>&1 || echo "warning: gdbus not found (idle launcher will not work). It comes with libglib2.0-bin" >&2
+python3 -c "import gi; gi.require_version('AyatanaAppIndicator3', '0.1')" 2>/dev/null \
+    || echo "warning: AyatanaAppIndicator3 not found (no tray icon). sudo apt install gir1.2-ayatanaappindicator3-0.1" >&2
 
 # 2. Build
 swift build -c release --static-swift-stdlib --product ascii-deep-space
@@ -50,6 +53,7 @@ fi
 # 3. Install files
 install -Dm755 "$BIN" "$BIN_DIR/ascii-deep-space"
 install -Dm755 "$ROOT/Linux/ascii-deep-space-idle" "$BIN_DIR/ascii-deep-space-idle"
+install -Dm755 "$ROOT/Linux/ascii-deep-space-tray" "$BIN_DIR/ascii-deep-space-tray"
 install -Dm644 "$ROOT/Resources/ambient.m4a" "$DATA_DIR/ambient.m4a"
 install -Dm644 "$ROOT/Resources/icon.png" "$DATA_DIR/icon.png"
 
@@ -57,6 +61,10 @@ mkdir -p "$APPS_DIR"
 sed "s|ICON_PATH|$DATA_DIR/icon.png|" "$ROOT/Linux/ascii-deep-space.desktop" > "$APPS_DIR/ascii-deep-space.desktop"
 
 install -Dm644 "$ROOT/Linux/ascii-deep-space-idle.service" "$UNIT_DIR/$UNIT_NAME"
+
+mkdir -p "$AUTOSTART_DIR"
+sed -e "s|ICON_PATH|$DATA_DIR/icon.png|" -e "s|BIN_PATH|$BIN_DIR/ascii-deep-space-tray|" \
+    "$ROOT/Linux/ascii-deep-space-tray.desktop" > "$AUTOSTART_DIR/ascii-deep-space-tray.desktop"
 
 # 4. Config (created only when missing; existing files are never touched)
 mkdir -p "$CONF_DIR"
@@ -81,6 +89,13 @@ if [ "$was_active" = 1 ]; then
     systemctl --user restart "$UNIT_NAME"
 fi
 
+# Tray icon: replace a running one, then start it here if there is a graphical session
+pkill -f "python3 $BIN_DIR/ascii-deep-space-tray$" || true
+sleep 1
+if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+    setsid -f "$BIN_DIR/ascii-deep-space-tray" >/dev/null 2>&1
+fi
+
 # Two idle launchers would start two savers at once
 if systemctl --user is-enabled --quiet ascii-reef-idle.service 2>/dev/null; then
     echo "note: the ASCII Reef idle launcher is also enabled; both savers would start together." >&2
@@ -98,6 +113,7 @@ echo "  binary:        $BIN_DIR/ascii-deep-space"
 echo "  idle launcher: $BIN_DIR/ascii-deep-space-idle (service $UNIT_NAME)"
 echo "  music and icon: $DATA_DIR/"
 echo "  menu entry:    $APPS_DIR/ascii-deep-space.desktop"
+echo "  tray icon:     $BIN_DIR/ascii-deep-space-tray (autostart: $AUTOSTART_DIR/ascii-deep-space-tray.desktop)"
 echo "  idle config:   $CONF_DIR/idle.conf"
 echo "  settings:      $CONF_DIR/settings.json (optional, not created)"
 echo

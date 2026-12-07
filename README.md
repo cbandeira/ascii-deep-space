@@ -37,6 +37,7 @@ O script compila o programa e instala tudo em `~/.local`:
 - o atalho no menu de aplicativos;
 - a música;
 - o serviço `ascii-deep-space-idle`, que abre o protetor depois de alguns minutos sem uso.
+- o ícone na bandeja `ascii-deep-space-tray`, que inicia com a sessão (veja abaixo).
 
 Para remover tudo: `Linux/uninstall.sh` (suas configurações ficam).
 
@@ -78,6 +79,20 @@ IDLE_MINUTES=5          # 0 desliga
 ```
 
 Logs: `journalctl --user -u ascii-deep-space-idle -f`.
+
+## Ícone na bandeja
+
+O `ascii-deep-space-tray` mostra um ícone na bandeja do painel; no Zorin, à direita da barra de tarefas (precisa de uma extensão de ícones de bandeja no GNOME; no Zorin OS, a zorin-appindicator). Pacote necessário: `sudo apt install gir1.2-ayatanaappindicator3-0.1`.
+
+- **Protetor de tela ligado:** liga ou desliga a ativação por ociosidade. Ao desligar, guarda o tempo atual para a próxima vez.
+- **Tempo de inatividade:** minutos sem uso até o protetor abrir.
+- **Cena:** Aleatória, Ringed World ou Solar System.
+- **Música:** liga ou desliga a trilha.
+- **Mostrar agora:** abre o protetor em tela cheia. Espera 1,5 s para o menu fechar antes.
+- **Pré-visualizar numa janela:** abre o protetor numa janela.
+- **Serviço ativo / parado:** estado do serviço `ascii-deep-space-idle`. Com ele parado, **Iniciar serviço** o liga.
+
+O ícone abre sozinho ao entrar na sessão (atalho em `~/.config/autostart`). Para abrir à mão: `ascii-deep-space-tray`.
 
 ## Configurações
 

@@ -5,9 +5,11 @@ set -u
 BIN_DIR="$HOME/.local/bin"
 DATA_DIR="$HOME/.local/share/ascii-deep-space"
 APPS_DIR="$HOME/.local/share/applications"
+AUTOSTART_DIR="$HOME/.config/autostart"
 UNIT_DIR="$HOME/.config/systemd/user"
 UNIT_NAME="ascii-deep-space-idle.service"
 
+pkill -f "python3 $BIN_DIR/ascii-deep-space-tray$" 2>/dev/null || true
 systemctl --user disable --now "$UNIT_NAME" 2>/dev/null || true
 
 rm -f "$BIN_DIR/ascii-deep-space" \
@@ -15,6 +17,8 @@ rm -f "$BIN_DIR/ascii-deep-space" \
       "$DATA_DIR/ambient.m4a" \
       "$DATA_DIR/icon.png" \
       "$APPS_DIR/ascii-deep-space.desktop" \
+      "$BIN_DIR/ascii-deep-space-tray" \
+      "$AUTOSTART_DIR/ascii-deep-space-tray.desktop" \
       "$UNIT_DIR/$UNIT_NAME"
 rmdir "$DATA_DIR" 2>/dev/null || true
 

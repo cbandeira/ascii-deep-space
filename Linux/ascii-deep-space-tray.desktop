@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ASCII Deep Space (bandeja)
+Comment=Controle do protetor de tela
+Exec=BIN_PATH
+Icon=ICON_PATH
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

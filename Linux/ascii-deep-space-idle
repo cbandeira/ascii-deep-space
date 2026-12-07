@@ -17,11 +17,15 @@ PID=""
 IDLE=0
 IDLE_ERR_LOGGED=""
 LAST_LOAD=0
+CONF_MTIME=""
 armed=1
 
 load_config() {
     local prev_minutes=$IDLE_MINUTES prev_bin=$ASCII_DEEP_SPACE_BIN prev_args=$ASCII_DEEP_SPACE_ARGS
+    local mtime
 
+    # Taken before reading: a change made during the read triggers one more reload.
+    mtime=$(stat -c %Y "$CONF" 2>/dev/null) || mtime=""
     IDLE_MINUTES=5
     ASCII_DEEP_SPACE_BIN=""
     ASCII_DEEP_SPACE_ARGS=""
@@ -40,6 +44,7 @@ load_config() {
         [ -n "$ASCII_DEEP_SPACE_BIN" ] || ASCII_DEEP_SPACE_BIN="$HOME/.local/bin/ascii-deep-space"
     fi
     LAST_LOAD=$SECONDS
+    CONF_MTIME=$mtime
 
     if [ "$IDLE_MINUTES" != "$prev_minutes" ] || [ "$ASCII_DEEP_SPACE_BIN" != "$prev_bin" ] \
         || [ "$ASCII_DEEP_SPACE_ARGS" != "$prev_args" ]; then
@@ -159,7 +164,8 @@ echo "ascii-deep-space-idle: started"
 load_config
 
 while :; do
-    if [ $((SECONDS - LAST_LOAD)) -ge "$RELOAD_EVERY" ]; then
+    mtime=$(stat -c %Y "$CONF" 2>/dev/null) || mtime=""
+    if [ $((SECONDS - LAST_LOAD)) -ge "$RELOAD_EVERY" ] || [ "$mtime" != "$CONF_MTIME" ]; then
         load_config
     fi
 
