@@ -4,51 +4,52 @@ import simd
 /// An astronaut, drifting far behind the planet now and then: a chubby
 /// amber astronaut with a bottle in each raised hand, and four sparkles.
 final class Astronaut: Layer {
-    private static let w = 25
-    private static let h = 13
+    private static let w = 29
+    private static let h = 15
 
-    /// Pose A, one string per row: a big round helmet with an
-    /// antenna and a face in the visor, a bottle held up in each hand, a round
-    /// body with its badge, boots spread. Centred on column 12, row 6.
+    /// Offset antenna, star eye, two raised bottles and boots pointing outwards.
     private static let pose: [String] = [
-        "            o            ",
-        "            |            ",
-        "  _     .-\"\"\"\"\"-.     _  ",
-        " | |   /  _____  \\   | | ",
-        " |#|  |  / o o \\  |  |#| ",
-        " |_|  |  \\__^__/  |  |_| ",
-        "  \\\\   \\_________/   //  ",
-        "   \\\\___/ .---. \\___//   ",
-        "       |  | * |  |       ",
-        "       |  '---'  |       ",
-        "        \\___.___/        ",
-        "       _/ /   \\ \\_       ",
-        "      (__/     \\__)      ",
+        "          o      +           ",
+        "     _    | _____      _     ",
+        "    //  .-''     ''-.  \\\\    ",
+        "  _//  /  .-------.  \\  \\\\_  ",
+        " /  \\ |  /         \\  | /  \\ ",
+        "| # ( | (   o   *   ) | ) # |",
+        " \\_/ \\ \\ \\_________/ / / \\_/ ",
+        "    \\   '._________.'   /    ",
+        "     '-./     |     \\.-'     ",
+        "       ||     |  O  ||       ",
+        "       |'-._______.-'|       ",
+        "       .-==\\_____/==-.       ",
+        "    .-'  /-'     '-\\  '-.    ",
+        "   (___  /         \\  ___)   ",
+        "    \\===/           \\===/    ",
     ]
-    /// Colour letter per cell of `pose`: a amber, g gold, k dark outline,
-    /// b bottle brown, r cream rim, d dim deep-blue visor, c cyan reflection.
+    /// Amber suit, gold trim, cream highlights, copper glass and a cyan/violet visor.
     private static let colours: [String] = [
-        "            g            ",
-        "            k            ",
-        "  g     rrrrrrrrr     g  ",
-        " bbb   rdddddddddr   bbb ",
-        " bgb  addrdcdcdrdda  bgb ",
-        " bbb  addrddcddrdda  bbb ",
-        "  aa   rrrrrrrrrrr   aa  ",
-        "   aaaaaa agggg aaaaaa   ",
-        "       aaagggggaaa       ",
-        "       aaagggggaaa       ",
-        "        aaaaaaaaa        ",
-        "       aa a   a aa       ",
-        "      kkkk     kkkk      ",
+        "          r      g           ",
+        "     g    a rrrrr      g     ",
+        "    hg  rrrr     rrrr  gh    ",
+        "  ghg  g  ccccvvvvv  g  ghg  ",
+        " g  h g  c         v  g h  g ",
+        "h r a g v   r   c   v g a r h",
+        " hhh a g vvvvvvvvvvv g a hhh ",
+        "    a   ggaaaaaaaaagg   a    ",
+        "     aaag     g     gaaa     ",
+        "       ha     g  r  ah       ",
+        "       haaaaaaaaaaaaah       ",
+        "       aagghhhhhhhggaa       ",
+        "    ggg  aaa     aaa  ggg    ",
+        "   aaaa  g         g  aaaa   ",
+        "    ahhha           ahhha    ",
     ]
-    /// Pose B differs from A in these cells only: the antenna light and the bottle caps.
+    /// The antenna lights up and both bottle caps glint.
     private static let poseChanges: [(x: Int, y: Int, g: UInt8)] = [
-        (12, 0, UInt8(ascii: "*")), (2, 2, UInt8(ascii: "=")), (22, 2, UInt8(ascii: "=")),
+        (10, 0, UInt8(ascii: "*")), (5, 1, UInt8(ascii: "=")), (23, 1, UInt8(ascii: "=")),
     ]
     /// Sparkles round the sprite: offset in cells from its centre, twinkle period (s), phase.
     private static let sparks: [(dx: Float, dy: Float, period: Float, phase: Float)] = [
-        (-16, -4, 7.3, 0.0), (15, -6, 9.1, 2.0), (-14, 5, 8.2, 4.1), (16, 4, 6.4, 1.1),
+        (-18, -4, 7.3, 0.0), (18, -5, 9.1, 2.0), (-16, 4, 8.2, 4.1), (16, 3, 6.4, 1.1),
     ]
 
     private let geometry: GiantGeometry
@@ -58,6 +59,8 @@ final class Astronaut: Layer {
     private let glyphA: [UInt8]
     private let glyphB: [UInt8]
     private let tone: [UInt8]
+    /// blank cells inside the outline, which hide what is behind the suit
+    private let inside: [Bool]
     /// colour per letter, indexed by letter - 'a'
     private let tints: [V3]
 
@@ -83,15 +86,35 @@ final class Astronaut: Layer {
         rng = RNG(seed)
         // for testing: the first appearance starts at once
         forceFirst = ProcessInfo.processInfo.environment["ASCII_DEEP_SPACE_ASTRONAUT_NOW"] != nil
-        glyphA = Astronaut.pose.flatMap { Array($0.utf8) }
-        var b = glyphA
+        let a = Astronaut.pose.flatMap { Array($0.utf8) }
+        glyphA = a
+        var b = a
         for c in Astronaut.poseChanges { b[c.y * Astronaut.w + c.x] = c.g }
         glyphB = b
         tone = Astronaut.colours.flatMap { Array($0.utf8) }
+        // blank cells enclosed by the outline (not reachable from the border
+        // through blanks): the inside of the suit, drawn opaque
+        let w = Astronaut.w, h = Astronaut.h
+        var outside = [Bool](repeating: false, count: w * h)
+        var stack: [Int] = []
+        for i in 0..<(w * h) where a[i] <= 32 {
+            let x = i % w, y = i / w
+            if x == 0 || y == 0 || x == w - 1 || y == h - 1 { stack.append(i) }
+        }
+        while let i = stack.popLast() {
+            if outside[i] || a[i] > 32 { continue }
+            outside[i] = true
+            let x = i % w, y = i / w
+            if x > 0 { stack.append(i - 1) }
+            if x < w - 1 { stack.append(i + 1) }
+            if y > 0 { stack.append(i - w) }
+            if y < h - 1 { stack.append(i + w) }
+        }
+        inside = (0..<(w * h)).map { a[$0] <= 32 && !outside[$0] }
         var t = [V3](repeating: .zero, count: 26)
         let named: [(Character, V3)] = [
-            ("a", Palette.amber), ("b", rgb(150, 82, 30)), ("c", Palette.cyan), ("d", Palette.deepBlue),
-            ("g", Palette.gold), ("k", rgb(110, 60, 20)), ("r", rgb(255, 222, 170)),
+            ("a", Palette.amber), ("g", Palette.gold), ("r", rgb(255, 222, 170)),
+            ("c", Palette.cyan), ("v", rgb(162, 139, 255)), ("h", rgb(214, 117, 51)),
         ]
         for (k, v) in named { t[Int(k.asciiValue ?? 97) - 97] = v }
         tints = t
@@ -120,7 +143,7 @@ final class Astronaut: Layer {
         rowFrac = rng.uni() < 0.5 ? rng.range(0.10, 0.17) : rng.range(0.83, 0.90)
         bow = (rng.uni() < 0.5 ? -1 : 1) * rng.range(1, 2.5)
         depthOff = rng.range(7, 10)
-        brightness = rng.range(0.6, 0.75)
+        brightness = rng.range(0.78, 0.88)
         poseB = false
         nextPose = time + rng.range(6, 10)
         nextStart = time + rng.range(240, 540)
@@ -136,10 +159,15 @@ final class Astronaut: Layer {
 
         // screen position of the centre, in cells; just off the edge at both ends
         let cols = Float(f.cols)
-        let from: Float = dir > 0 ? -14 : cols + 14
-        let to: Float = dir > 0 ? cols + 14 : -14
+        let margin: Float = 20
+        let from: Float = dir > 0 ? -margin : cols + margin
+        let to: Float = dir > 0 ? cols + margin : -margin
         let x = lerp(from, to, s)
-        let y = Float(f.rows) * rowFrac + bow * sin(.pi * s) + 0.5 * sin(TAU * t / 6.3)
+        // Keep the helmet and boots in view throughout the vertical drift.
+        let rows = Float(f.rows)
+        let inset = min(rows / 2, Float(Astronaut.h) / 2 + abs(bow) + 0.5)
+        let pathY = clampf(rows * rowFrac, inset, rows - inset)
+        let y = pathY + bow * sin(.pi * s) + 0.5 * sin(TAU * t / 6.3)
 
         // the centre in 3D: far behind the planet, so the planet and rings hide it
         let depth = fixedDepth ?? (f.cam.depth(geometry.center) + depthOff)
@@ -154,7 +182,13 @@ final class Astronaut: Layer {
             for c in 0..<w {
                 let i = r * w + c
                 let g = pose[i]
-                if g <= 32 { continue }
+                if g <= 32 {
+                    // the inside fills in cell by cell as the suit fades in
+                    if inside[i], Astronaut.cellHash(i) < fade {
+                        Astronaut.put(buf, f, x0 + c, y0 + r, 32, .zero, depth)
+                    }
+                    continue
+                }
                 // the sun is on the left: the left side is a little brighter
                 let lit = 1 + 0.12 * (0.5 - Float(c) / Float(w - 1))
                 let letter = Int(tone[i]) - 97
@@ -183,6 +217,15 @@ final class Astronaut: Layer {
                                               _ g: UInt8, _ v: V3, _ z: Float) {
         guard c >= 0, r >= 0, c < f.cols, r < f.rows else { return }
         buf.put(r * f.cols + c, z, g, v)
+    }
+
+    /// A fixed value in 0..<1 per sprite cell.
+    @inline(__always) private static func cellHash(_ i: Int) -> Float {
+        var x = UInt32(truncatingIfNeeded: i) &* 0x9E37_79B9
+        x ^= x >> 15
+        x = x &* 0x85EB_CA6B
+        x ^= x >> 13
+        return Float(x & 0xFFFF) / 65536
     }
 
     /// In the planet's shadow: about a third as bright, and bluer.
