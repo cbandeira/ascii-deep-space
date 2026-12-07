@@ -126,7 +126,7 @@ protocol World: AnyObject {
 }
 
 enum SpaceKind: String, CaseIterable {
-    case ringed, solar, nebula, blackhole
+    case ringed, solar, nebula, blackhole, deepspace
 }
 
 /// Runs a world and turns each frame into what the renderer shows: a character
@@ -165,7 +165,8 @@ final class SpaceScene {
 
     init(cols: Int, rows: Int, cellAspect: Float, seed: UInt64, kind: SpaceKind = .ringed, density: Float = 1,
          options: RingedOptions = RingedOptions(), solar: SolarOptions = SolarOptions(),
-         nebula: NebulaOptions = NebulaOptions(), blackhole: BlackHoleOptions = BlackHoleOptions()) {
+         nebula: NebulaOptions = NebulaOptions(), blackhole: BlackHoleOptions = BlackHoleOptions(),
+         deepspace: DeepSpaceOptions = DeepSpaceOptions()) {
         self.cols = max(cols, 8)
         self.rows = max(rows, 4)
         self.kind = kind
@@ -192,6 +193,9 @@ final class SpaceScene {
         case .blackhole:
             world = BlackHoleWorld(cols: self.cols, rows: self.rows, cellAspect: cellAspect, density: density,
                                    seed: seed, options: blackhole)
+        case .deepspace:
+            world = DeepSpaceWorld(cols: self.cols, rows: self.rows, cellAspect: cellAspect, density: density,
+                                   seed: seed, options: deepspace)
         }
         // let everything find its feet before the first frame
         for _ in 0..<60 { tick(1 / 60) }

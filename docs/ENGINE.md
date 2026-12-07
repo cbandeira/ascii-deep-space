@@ -95,6 +95,23 @@ This file is the contract between the parts. Read it before you write a layer.
   round once in 40 minutes; the picture leans a few degrees. The disc's outer
   edge reaches about 40% of the width from the middle.
 
+## The Deep Space scene
+
+- `Space/DeepSpaceWorld.swift`. The eye moves forward at `Deep.speed` (1.5
+  units a second) along a heading that turns very gently (`Course`, stepped by
+  the world before the layers, so layers can read where the eye is in `step`).
+  The view is about 70° across. `f.sun` is only a far light from a fixed
+  direction, for a planet passing by.
+- `Course.pos` grows without end; `Course.local` is the same place inside a
+  cube of side `Deep.box` (160) that repeats through space, kept precise. The
+  near stars (`Space/DeepStars.swift`) live in that cube: a star's offset from
+  the eye is `Deep.wrap(star - course.local)`, so stars that fall behind come
+  back far ahead, faded in.
+- Galaxies (`Space/Galaxies.swift`) and passing stars or planets
+  (`Space/Encounter.swift`) are spawned ahead of the eye in world space and
+  freed once they are left behind. The gas (`Space/GasDrift.swift`) is a noise
+  field fixed in world space, sampled along each cell's ray.
+
 ## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
 
 ```swift

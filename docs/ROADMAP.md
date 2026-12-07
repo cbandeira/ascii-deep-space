@@ -14,6 +14,10 @@ is reviewed and approved before the next one starts.
 - **Black Hole:** a black hole whose light bends the stars and the far side of
   its accretion disc round the shadow, with Doppler beaming, a photon ring, hot
   spots and gas falling in.
+- **Deep Space:** a slow journey forward through space: near stars sliding past
+  with parallax, distant galaxies (spirals, ellipticals, edge-on discs) growing
+  very slowly, faint gas, a gently turning heading, and now and then a lone
+  star or a small planet passing close by.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
@@ -26,24 +30,6 @@ the parts is in [ENGINE.md](ENGINE.md). The art direction holds for all of them:
 almost black background, violet / magenta / cyan / amber / gold, soft phosphor
 glow, slow and calm motion, nothing that visibly repeats, and under 8 ms per
 frame at the default character size.
-
-### Deep Space
-
-A slow, contemplative journey forward through space.
-
-- **Stars at a real distance:** unlike the fixed starfield of the other scenes,
-  stars sit in a volume round the eye and drift past with parallax: near ones
-  slide across quickly, far ones barely move. Stars that fall behind come back
-  far ahead, unseen. No warp streaks: the speed stays calm.
-- **Galaxies:** now and then a distant galaxy comes into view and grows very
-  slowly: spirals with two or more arms of characters, a bright gold core,
-  dust lanes, tilted at a random angle and turning imperceptibly. Some are
-  ellipticals or edge-on discs.
-- **Nebulae on the way:** faint patches of gas that the eye passes through,
-  reusing the nebula field at low density.
-- **Course:** the heading changes very gently over minutes, so the view never
-  settles into one direction; now and then a lone star or a small planet passes
-  close by.
 
 ### Binary Stars
 
@@ -82,6 +68,8 @@ Two stars going round their common centre of mass.
 
 - **Black Hole:** the shooting stars, the dust and the astronaut are not bent
   by the lens; only the sky and the disc are.
+- **Deep Space:** no shooting stars or dust in this scene: the shared layers
+  are fixed in the world and would be left behind by the moving eye.
 - **Solar System:** dust motes that pass in front of the star look like small
   holes in its disc.
 - **Nebula:** it is the most expensive scene, about 5 ms per frame at the
