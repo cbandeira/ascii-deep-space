@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Ícone na bandeja do ASCII Deep Space (AyatanaAppIndicator3).
+"""ASCII Deep Space tray icon (AyatanaAppIndicator3).
 
-Controla o serviço de ociosidade (idle.conf) e as preferências do protetor
-(settings.json). Os dois arquivos e o estado do serviço são relidos a cada 3 s,
-então mudanças feitas à mão aparecem no menu. Usa só a biblioteca padrão e gi.
+Controls the idle launcher (idle.conf) and the saver's preferences
+(settings.json). Both files and the service state are read again every 3 s,
+so changes made by hand show up in the menu. Uses only the standard library
+and gi. The menu itself is in Brazilian Portuguese.
 """
 
 import fcntl
@@ -463,8 +464,8 @@ def main(argv):
         return 0
 
     if AppIndicator is None:
-        print("ascii-deep-space-tray: AyatanaAppIndicator3 não encontrado. "
-              "Instale com: sudo apt install gir1.2-ayatanaappindicator3-0.1", file=sys.stderr)
+        print("ascii-deep-space-tray: AyatanaAppIndicator3 not found. "
+              "Install it with: sudo apt install gir1.2-ayatanaappindicator3-0.1", file=sys.stderr)
         return 1
     lock = acquire_lock()
     if lock is None:

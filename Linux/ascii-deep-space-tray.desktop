@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=ASCII Deep Space (bandeja)
-Comment=Controle do protetor de tela
+Name=ASCII Deep Space (tray)
+Name[pt_BR]=ASCII Deep Space (bandeja)
+Comment=Screensaver controls
+Comment[pt_BR]=Controle do protetor de tela
 Exec=BIN_PATH
 Icon=ICON_PATH
 Terminal=false

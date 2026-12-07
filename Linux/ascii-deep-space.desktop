@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=ASCII Deep Space
-Comment=A ringed planet, moons and nebulae drawn in text characters
+Comment=A small living universe drawn in text characters
 Exec=ascii-deep-space
 Icon=ICON_PATH
 Categories=Graphics;
