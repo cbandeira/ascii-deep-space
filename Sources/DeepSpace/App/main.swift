@@ -6,7 +6,7 @@ import Foundation
 // MARK: arguments
 
 let usage = """
-    usage: ascii-deep-space [--scene ringed|solar|nebula|blackhole|deepspace|random] [--window] [--no-music]
+    usage: ascii-deep-space [--scene ringed|solar|nebula|blackhole|deepspace|binary|random] [--window] [--no-music]
                             [--text] [--frame FILE.bmp] [--size WxH]
 
       --scene     the scene to show (default: from settings.json, else random)
@@ -80,6 +80,7 @@ let kind: SpaceKind = {
     case .nebula: return .nebula
     case .blackhole: return .blackhole
     case .deepspace: return .deepspace
+    case .binary: return .binary
     case .random: return settings.randomScenes.randomElement() ?? .ringed
     }
 }()
@@ -88,7 +89,8 @@ func newScene(cols: Int, rows: Int, cellAspect: Float, density: Float) -> SpaceS
     let scene = SpaceScene(cols: cols, rows: rows, cellAspect: cellAspect,
                            seed: fixedSeed ?? UInt64.random(in: 1...UInt64.max >> 1), kind: kind, density: density,
                            options: settings.ringed, solar: settings.solar, nebula: settings.nebula,
-                           blackhole: settings.blackhole, deepspace: settings.deepspace)
+                           blackhole: settings.blackhole, deepspace: settings.deepspace,
+                           binary: settings.binary)
     scene.showHUD = settings.hud
     return scene
 }

@@ -3,3 +3,4 @@ build/
 *.wav
 promo/
 .build/
+__pycache__/

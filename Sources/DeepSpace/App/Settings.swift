@@ -2,7 +2,7 @@ import Foundation
 
 /// Which scene the saver shows: one of them every time, or one drawn at random.
 enum SceneChoice: String, CaseIterable {
-    case ringed, solar, nebula, blackhole, deepspace, random
+    case ringed, solar, nebula, blackhole, deepspace, binary, random
 }
 
 /// What the user can change, from ~/.config/ascii-deep-space/settings.json.
@@ -23,6 +23,7 @@ struct AppSettings {
     var nebula = NebulaOptions()
     var blackhole = BlackHoleOptions()
     var deepspace = DeepSpaceOptions()
+    var binary = BinaryOptions()
 
     static var path: String {
         let env = ProcessInfo.processInfo.environment
@@ -85,6 +86,13 @@ struct AppSettings {
             if let v = d.encounters { deepspace.encounters = v }
             if let v = d.astronaut { deepspace.astronaut = v }
         }
+        if let b = p.binary {
+            if let v = b.ring { binary.ring = v }
+            if let v = b.planet { binary.planet = v }
+            if let v = b.meteors { binary.meteors = v }
+            if let v = b.astronaut { binary.astronaut = v }
+            if let v = b.nebula { binary.nebula = clampf(v, 0, 2) }
+        }
     }
 
     private struct Patch: Decodable {
@@ -100,6 +108,7 @@ struct AppSettings {
         var nebula: ExtrasPatch?
         var blackhole: ExtrasPatch?
         var deepspace: DeepPatch?
+        var binary: BinaryPatch?
     }
 
     private struct RingedPatch: Decodable {
@@ -131,5 +140,13 @@ struct AppSettings {
         var gas: Bool?
         var encounters: Bool?
         var astronaut: Bool?
+    }
+
+    private struct BinaryPatch: Decodable {
+        var ring: Bool?
+        var planet: Bool?
+        var meteors: Bool?
+        var astronaut: Bool?
+        var nebula: Float?
     }
 }

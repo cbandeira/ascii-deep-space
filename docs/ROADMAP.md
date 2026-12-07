@@ -18,36 +18,23 @@ is reviewed and approved before the next one starts.
   with parallax, distant galaxies (spirals, ellipticals, edge-on discs) growing
   very slowly, faint gas, a gently turning heading, and now and then a lone
   star or a small planet passing close by.
+- **Binary Stars:** a gold giant pulled into a teardrop by its blue-white
+  companion, a stream of gas falling from its tip into a small accretion disc
+  with tidal arms and a hot spot, eccentric orbits seen near the orbital plane
+  so the stars eclipse each other, a faint circumbinary dust ring and a planet
+  going round both stars.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
-## Next scenes
+## Adding a scene
 
-Each new scene is a `World` with its own layers. It reuses the engine (per-cell
-ray casting into the depth buffer, glow, backdrop light) and the shared layers
-where they fit: starfield, dust, meteors, the astronaut. The contract between
-the parts is in [ENGINE.md](ENGINE.md). The art direction holds for all of them:
-almost black background, violet / magenta / cyan / amber / gold, soft phosphor
-glow, slow and calm motion, nothing that visibly repeats, and under 8 ms per
-frame at the default character size.
-
-### Binary Stars
-
-Two stars going round their common centre of mass.
-
-- **The pair:** a large gold or amber star and a smaller blue-white one, on
-  eccentric Kepler orbits round the barycentre, a few minutes per orbit, both
-  drawn like the solar system's star (granulation, limb darkening, corona).
-- **Tides and mass transfer:** the large star is pulled into a teardrop towards
-  its companion; a stream of gas leaves its tip and spirals into a small, bright
-  accretion disc round the companion.
-- **Light:** each star lights the side of the other that faces it; when one
-  passes in front of the other, as seen from the eye, the eclipse dims the
-  glow.
-- **Around them:** a faint circumbinary dust ring, and optionally a planet far
-  out on a slow orbit round both stars.
-- **Camera:** close to the orbital plane, so the eclipses happen, drifting
-  slowly above and below it.
+Every scene planned so far is done. A new scene is a `World` with its own
+layers. It reuses the engine (per-cell ray casting into the depth buffer, glow,
+backdrop light) and the shared layers where they fit: starfield, dust, meteors,
+the astronaut. The contract between the parts is in [ENGINE.md](ENGINE.md). The
+art direction holds for all of them: almost black background, violet / magenta
+/ cyan / amber / gold, soft phosphor glow, slow and calm motion, nothing that
+visibly repeats, and under 8 ms per frame at the default character size.
 
 ## Other work
 
@@ -70,6 +57,8 @@ Two stars going round their common centre of mass.
   by the lens; only the sky and the disc are.
 - **Deep Space:** no shooting stars or dust in this scene: the shared layers
   are fixed in the world and would be left behind by the moving eye.
+- **Binary Stars:** the teardrop shape of the giant only shows when the pair
+  is seen from the side; seen along the line between the stars it looks round.
 - **Solar System:** dust motes that pass in front of the star look like small
   holes in its disc.
 - **Nebula:** it is the most expensive scene, about 5 ms per frame at the

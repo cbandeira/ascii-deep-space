@@ -112,6 +112,29 @@ This file is the contract between the parts. Read it before you write a layer.
   freed once they are left behind. The gas (`Space/GasDrift.swift`) is a noise
   field fixed in world space, sampled along each cell's ray.
 
+## The Binary Stars scene
+
+- `Space/BinaryWorld.swift`. Two stars go round their barycentre (the world
+  origin) in the plane y = 0 on a Kepler ellipse (`Binary`: 240 s per orbit,
+  eccentricity 0.12, mean separation 5 units, the long axis turning once an
+  hour). `Orbit`, stepped by the world before the layers, gives the centres
+  (`donor`, `accretor`), the separation `sep` and the turning Roche frame.
+- `Roche` describes the pair in Roche units (separation 1, total mass 1, the
+  barycentre at 0, x from the giant to the companion, y the way the companion
+  moves, z the orbit normal). The giant fills the region where `Roche.phi` <
+  `Roche.phiL1`: a teardrop with its point at L1; `norm(Roche.grad(q))` is its
+  surface normal. `Roche.stream` is the path of the gas from L1 to the rim of
+  the companion's disc (`discInner`…`discOuter`), `Roche.hotSpot` where it
+  lands. `orbit.toWorld`, `orbit.toRoche` and `orbit.dirToRoche` map between
+  the frames; a ray mapped with them keeps its parameter `t`, so a hit found
+  in Roche units has its depth.
+- The stars light themselves; each lights the side of the other that faces
+  it. `orbit.hidden(cam)` says how much of each star the other hides, for
+  dimming its glow during an eclipse. The disc and the stream turn
+  counter-clockwise seen from +y, the way of `Binary.angle`.
+- The eye is 30 units from the barycentre, from 6° below the plane to 16°
+  above it, and goes round once in 50 minutes.
+
 ## Engine API (Sources/DeepSpace/Engine — do not edit; ask the orchestrator)
 
 ```swift
