@@ -33,7 +33,19 @@ var fixedSeed: UInt64?
 /// frames to time offscreen with --frame
 var benchFrames = 0
 
-var argv = CommandLine.arguments.dropFirst().makeIterator()
+/// The command line. With the Swift runtime linked statically (as Linux/build-deb.sh builds it)
+/// and libSDL2 being sdl2-compat (Ubuntu 26.04 and later), CommandLine.arguments comes back empty,
+/// so fall back to what the kernel kept: /proc/self/cmdline, NUL-separated.
+let arguments: [String] = {
+    if !CommandLine.arguments.isEmpty { return CommandLine.arguments }
+    guard var bytes = FileManager.default.contents(atPath: "/proc/self/cmdline").map(Array.init),
+          !bytes.isEmpty
+    else { return [] }
+    if bytes.last == 0 { bytes.removeLast() }
+    return bytes.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+}()
+
+var argv = arguments.dropFirst().makeIterator()
 while let a = argv.next() {
     switch a {
     case "--scene":
@@ -161,7 +173,7 @@ let music = Music()
 if settings.music && !noMusic {
     let data = ProcessInfo.processInfo.environment["ASCII_DEEP_SPACE_DATA"]
         ?? "\(NSHomeDirectory())/.local/share/ascii-deep-space"
-    let here = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+    let here = URL(fileURLWithPath: arguments.first ?? "/proc/self/exe").resolvingSymlinksInPath()
         .deletingLastPathComponent().appendingPathComponent("../../Resources").path
     // the per-user install, the Debian package, then the source tree
     let places = ["\(data)/ambient.m4a", "/usr/share/ascii-deep-space/ambient.m4a", "\(here)/ambient.m4a"]
