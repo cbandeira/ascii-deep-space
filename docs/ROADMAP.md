@@ -23,7 +23,11 @@ is reviewed and approved before the next one starts.
   with tidal arms and a hot spot, eccentric orbits seen near the orbital plane
   so the stars eclipse each other, a faint circumbinary dust ring and a planet
   going round both stars.
-- A Debian package (`Linux/build-deb.sh`), published with each release.
+- A Debian package (`Linux/build-deb.sh`), published with each release and
+  built on Ubuntu 24.04 (`Linux/build-release.sh`) so one package runs on 24.04
+  through 26.10.
+- 1.0.1: the command line works again on Ubuntu 26.04 and later (sdl2-compat),
+  so the tray's Preview opens in a window.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 

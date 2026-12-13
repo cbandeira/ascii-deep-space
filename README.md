@@ -32,8 +32,8 @@ idle launcher).
 
 ## Installation
 
-It runs on Zorin OS 18 / Ubuntu 24.04 or a derivative, in a GNOME session
-(Wayland or X11), on x86-64.
+It runs on Ubuntu 24.04 or later (tested on 24.04 and 26.10), Zorin OS 18 or
+another derivative, in a GNOME session (Wayland or X11), on x86-64.
 
 ### Debian package
 
@@ -42,7 +42,7 @@ Download the `.deb` from the
 and install it:
 
 ```sh
-sudo apt install ./ascii-deep-space_1.0.0_amd64.deb
+sudo apt install ./ascii-deep-space_1.0.1_amd64.deb
 ```
 
 It installs the program in `/usr/bin`, the music and icons in
@@ -52,13 +52,21 @@ again to start the service and the tray icon. To remove it:
 `sudo apt remove ascii-deep-space` (your settings are kept).
 
 To build the package yourself, with the build requirements below:
-`Linux/build-deb.sh 1.0.0`, which writes it to `build/`.
+`Linux/build-deb.sh 1.0.1`, which writes it to `build/`. A package built this
+way only runs on the same Ubuntu release or a newer one; for a release, see
+[Releasing](#releasing).
 
 ### From source
 
 Requirements:
-- Swift 6 (via [swiftly](https://www.swift.org/install/linux/), choosing the Ubuntu 24.04 platform)
-- `sudo apt install libsdl2-dev libsdl2-ttf-dev mpv`
+- Swift 6 (via [swiftly](https://www.swift.org/install/linux/)), with the toolchain built for
+  your Ubuntu release: Ubuntu 24.04 on 24.04 and its derivatives, Ubuntu 26.04 on 26.04 and 26.10.
+  The 24.04 toolchain does not run on 26.04 or later (it needs `libxml2.so.2`). swiftly 1.2 does
+  not recognise 26.10: run `swiftly init --platform ubuntu24.04`, then change the three platform
+  names in `~/.local/share/swiftly/config.json` to `ubuntu26.04`, `Ubuntu 26.04` and `ubuntu2604`
+  before `swiftly install`.
+- `sudo apt install libsdl2-dev libsdl2-ttf-dev mpv` (on 26.04 and later these come from
+  sdl2-compat, SDL2 on top of SDL3)
 
 ```sh
 Linux/install.sh
@@ -244,6 +252,31 @@ ffmpeg -i /tmp/space.wav -c:a aac -b:a 192k Resources/ambient.m4a
 The loop lasts 240 s, in E minor, and is periodic, so it repeats without a
 seam. Change the seed or the chords at the top of the file to generate another
 piece.
+
+## Releasing
+
+```sh
+Linux/build-release.sh 1.0.2              # build/ascii-deep-space_1.0.2_amd64.deb and .sha256
+git tag v1.0.2 && git push origin main v1.0.2
+gh release create v1.0.2 --latest build/ascii-deep-space_1.0.2_amd64.deb*
+```
+
+`Linux/build-release.sh` builds the package in an Ubuntu 24.04 container
+(`swift:6.4.3-noble`) from a clean copy of the commit, so it runs on 24.04 and
+on everything newer: a package built on 26.10 needs glibc 2.44 and does not
+start on 24.04, although it installs there. The script prints the newest glibc
+the binary needs.
+
+The package links the Swift runtime statically (`--static-swift-stdlib`). On
+26.04 and later, where `libSDL2` is sdl2-compat, that combination leaves
+`CommandLine.arguments` empty, so `main.swift` reads the arguments from
+`/proc/self/cmdline` (fixed in 1.0.1). To try a build without opening the saver
+on the screen, use `SDL_VIDEODRIVER=offscreen` with `--frame`, `--text` or
+`--bench`.
+
+The local tags `v1.0.2` to `v1.5.0` come from ASCII Reef, the project this one
+grew from, and were never pushed. Before tagging one of those numbers, move the
+tag: `git tag -f v1.0.2` (the old commits stay in the history).
 
 ## License
 
