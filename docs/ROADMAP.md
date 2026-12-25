@@ -28,6 +28,9 @@ is reviewed and approved before the next one starts.
   through 26.10.
 - 1.0.1: the command line works again on Ubuntu 26.04 and later (sdl2-compat),
   so the tray's Preview opens in a window.
+- 1.1.0: an option to ask for the password when the saver ends, with a GNOME
+  Shell extension that puts the prompt up at once; the idle launcher logs why it
+  did not start the saver.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
@@ -70,5 +73,8 @@ visibly repeats, and under 8 ms per frame at the default character size.
 - **Tray icon:** "Start service" waits for systemd, so the menu can freeze for
   a few seconds. If `idle.conf` has `IDLE_MINUTES=` twice, the menu changes the
   first line while the launcher reads the last one.
+- **Password on exit:** the shell extension relies on GNOME Shell internals. It
+  is tested on GNOME 51 only; where it fails, GNOME's own lock is used, which
+  turns the monitor off for a moment before the prompt.
 - **Multiple monitors:** the saver opens one fullscreen window; setups with
   more than one monitor are not tested.

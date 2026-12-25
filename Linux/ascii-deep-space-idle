@@ -9,6 +9,7 @@ POLL_WAIT=5          # seconds between checks while waiting for idleness
 POLL_RUN=1           # seconds between checks while the saver runs
 GRACE=2              # seconds after starting it before input is looked for
 RELOAD_EVERY=60      # seconds between config reloads
+SETTINGS="${CONF%/*}/settings.json"
 
 IDLE_MINUTES=""
 ASCII_DEEP_SPACE_BIN=""
@@ -19,6 +20,8 @@ IDLE_ERR_LOGGED=""
 LAST_LOAD=0
 CONF_MTIME=""
 armed=1
+BLOCKED=""           # why the saver is being held back, once logged
+LONGEST=0            # longest idle time of this idle period, in ms
 
 load_config() {
     local prev_minutes=$IDLE_MINUTES prev_bin=$ASCII_DEEP_SPACE_BIN prev_args=$ASCII_DEEP_SPACE_ARGS
@@ -89,10 +92,43 @@ is_inhibited() {
         --method org.gnome.SessionManager.IsInhibited 8
 }
 
+# LockedHint also covers a lock by our shell extension, which GetActive reports only later.
 is_locked() {
+    local id
+    id=$(loginctl show-user "$UID" -p Display --value 2>/dev/null)
+    if [ -n "$id" ] && [ "$(loginctl show-session "$id" -p LockedHint --value 2>/dev/null)" = yes ]; then
+        return 0
+    fi
     gdbus_true --session --dest org.gnome.ScreenSaver \
         --object-path /org/gnome/ScreenSaver \
         --method org.gnome.ScreenSaver.GetActive
+}
+
+# Prints the applications that inhibit idling, for the log.
+inhibitors() {
+    local path flags app names=""
+    for path in $(gdbus call --session --dest org.gnome.SessionManager \
+        --object-path /org/gnome/SessionManager \
+        --method org.gnome.SessionManager.GetInhibitors 2>/dev/null | grep -o "/org[^']*"); do
+        flags=$(gdbus call --session --dest org.gnome.SessionManager --object-path "$path" \
+            --method org.gnome.SessionManager.Inhibitor.GetFlags 2>/dev/null | grep -oE '[0-9]+' | tail -1)
+        [ $((${flags:-0} & 8)) -ne 0 ] || continue
+        app=$(gdbus call --session --dest org.gnome.SessionManager --object-path "$path" \
+            --method org.gnome.SessionManager.Inhibitor.GetAppId 2>/dev/null | cut -d"'" -f2)
+        names="$names ${app:-unknown}"
+    done
+    echo "${names# }"
+}
+
+# Logs why the saver is held back, when the reason changes.
+held_back() {
+    [ "$1" != "$BLOCKED" ] || return 0
+    BLOCKED=$1
+    echo "ascii-deep-space-idle: idle for $((IDLE / 1000)) s, not starting: $1"
+}
+
+wants_lock() {
+    grep -Eq '"lockOnExit"[[:space:]]*:[[:space:]]*true' "$SETTINGS" 2>/dev/null
 }
 
 # Sends TERM to the saver and waits up to 5 s, then KILL.
@@ -148,6 +184,15 @@ run_saver() {
     status=$?
     PID=""
     echo "ascii-deep-space-idle: saver exited (status $status)"
+
+    # The saver locks the screen before its window closes. This is for when it crashed or was killed.
+    if wants_lock && ! is_locked; then
+        echo "ascii-deep-space-idle: locking the screen"
+        gdbus call --session --timeout 5 --dest org.gnome.ScreenSaver \
+            --object-path /org/gnome/ScreenSaver \
+            --method org.gnome.ScreenSaver.Lock >/dev/null 2>&1 \
+            || echo "ascii-deep-space-idle: could not lock the screen"
+    fi
 }
 
 cleanup() {
@@ -180,10 +225,24 @@ while :; do
     if [ "$IDLE" -lt "$threshold" ]; then
         # The user was active, so the next idle period may start the saver.
         armed=1
-    elif [ "$armed" = 1 ] && ! is_inhibited && ! is_locked; then
-        run_saver
-        armed=0
+        BLOCKED=""
+        # Input late in an idle period is worth a line: it tells a jittery mouse from a bug.
+        if [ "$IDLE" -lt "$LONGEST" ]; then
+            [ "$LONGEST" -lt $((threshold / 2)) ] || [ "$LONGEST" -ge "$threshold" ] \
+                || echo "ascii-deep-space-idle: input after $((LONGEST / 1000)) s idle"
+            LONGEST=0
+        fi
+    elif [ "$armed" = 1 ]; then
+        if is_locked; then
+            held_back "the screen is locked"
+        elif is_inhibited; then
+            held_back "inhibited by $(inhibitors)"
+        else
+            run_saver
+            armed=0
+        fi
     fi
+    [ "$IDLE" -le "$LONGEST" ] || LONGEST=$IDLE
 
     sleep "$POLL_WAIT"
 done

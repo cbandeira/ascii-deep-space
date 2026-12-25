@@ -1,0 +1,8 @@
+{
+  "uuid": "ascii-deep-space@cbandeira.github.io",
+  "name": "ASCII Deep Space Lock",
+  "description": "Lets the ASCII Deep Space screen saver go straight to the password prompt when it ends, without the monitor being turned off first.",
+  "url": "https://github.com/cbandeira/ascii-deep-space",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "session-modes": ["user", "unlock-dialog"]
+}

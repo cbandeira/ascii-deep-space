@@ -251,6 +251,8 @@ while running {
 }
 
 music.stop()
+// before the window goes, so that the desktop is never on view
+if settings.lockOnExit && !windowed { lockScreen() }
 SDL_DestroyRenderer(sdl)
 SDL_DestroyWindow(window)
 SDL_Quit()

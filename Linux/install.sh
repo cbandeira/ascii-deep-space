@@ -59,6 +59,10 @@ install -Dm644 "$ROOT/Resources/icon.png" "$DATA_DIR/icon.png"
 install -Dm644 "$ROOT/Resources/tray-icon.svg" "$DATA_DIR/tray-icon.svg"
 install -Dm644 "$ROOT/Resources/tray-icon-dark.svg" "$DATA_DIR/tray-icon-dark.svg"
 
+EXT_DIR="$HOME/.local/share/gnome-shell/extensions/ascii-deep-space@cbandeira.github.io"
+install -Dm644 "$ROOT/Linux/shell-extension/metadata.json" "$EXT_DIR/metadata.json"
+install -Dm644 "$ROOT/Linux/shell-extension/extension.js" "$EXT_DIR/extension.js"
+
 mkdir -p "$APPS_DIR"
 sed "s|ICON_PATH|$DATA_DIR/icon.png|" "$ROOT/Linux/ascii-deep-space.desktop" > "$APPS_DIR/ascii-deep-space.desktop"
 

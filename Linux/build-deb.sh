@@ -7,6 +7,7 @@
 #   /usr/share/ascii-deep-space     music and tray icons
 #   /usr/lib/systemd/user           the idle launcher service, enabled for every user
 #   /etc/xdg/autostart              the tray icon, started at login
+#   /usr/share/gnome-shell          the lock extension, enabled by the tray's password option
 set -euo pipefail
 
 VERSION="${1:-1.0.0}"
@@ -47,6 +48,11 @@ install -Dm644 "$ROOT/Resources/icon.png" "$DATA/icon.png"
 install -Dm644 "$ROOT/Resources/tray-icon.svg" "$DATA/tray-icon.svg"
 install -Dm644 "$ROOT/Resources/tray-icon-dark.svg" "$DATA/tray-icon-dark.svg"
 install -Dm644 "$ROOT/Resources/icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/ascii-deep-space.png"
+
+# GNOME Shell extension, enabled per user by the tray's password option
+EXT="usr/share/gnome-shell/extensions/ascii-deep-space@cbandeira.github.io"
+install -Dm644 "$ROOT/Linux/shell-extension/metadata.json" "$STAGE/$EXT/metadata.json"
+install -Dm644 "$ROOT/Linux/shell-extension/extension.js" "$STAGE/$EXT/extension.js"
 
 # Menu entry, tray autostart, user service
 mkdir -p "$STAGE/usr/share/applications" "$STAGE/etc/xdg/autostart" "$STAGE/usr/lib/systemd/user"

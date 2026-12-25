@@ -42,17 +42,18 @@ Download the `.deb` from the
 and install it:
 
 ```sh
-sudo apt install ./ascii-deep-space_1.0.1_amd64.deb
+sudo apt install ./ascii-deep-space_1.1.0_amd64.deb
 ```
 
 It installs the program in `/usr/bin`, the music and icons in
 `/usr/share/ascii-deep-space`, the menu entry, the tray icon (started at
-login) and the idle launcher service, enabled for every user. Log out and in
+login), the idle launcher service, enabled for every user, and a GNOME Shell
+extension that only the password option turns on. Log out and in
 again to start the service and the tray icon. To remove it:
 `sudo apt remove ascii-deep-space` (your settings are kept).
 
 To build the package yourself, with the build requirements below:
-`Linux/build-deb.sh 1.0.1`, which writes it to `build/`. A package built this
+`Linux/build-deb.sh 1.1.0`, which writes it to `build/`. A package built this
 way only runs on the same Ubuntu release or a newer one; for a release, see
 [Releasing](#releasing).
 
@@ -120,7 +121,10 @@ IDLE_MINUTES=5          # 0 turns it off
 #ASCII_DEEP_SPACE_ARGS="--no-music"
 ```
 
-Logs: `journalctl --user -u ascii-deep-space-idle -f`.
+Logs: `journalctl --user -u ascii-deep-space-idle -f`. When the saver does not
+start, they say why: the screen was locked (GNOME's lock screen covers every
+window), an application inhibits idling (listed by name), or input came in late
+in the idle period.
 
 ## Tray icon
 
@@ -133,6 +137,7 @@ The icon is white on a dark theme and black on a light one. The menu:
 - **Idle time:** minutes without input before the saver starts.
 - **Scene:** Random, Ringed World, Solar System, Nebula, Black Hole, Deep Space or Binary Stars.
 - **Music:** turns the soundtrack on or off.
+- **Ask for password on exit:** locks the screen when the fullscreen saver ends, so that coming back asks for your password. Off by default. Turning it on also enables a small GNOME Shell extension (`Linux/shell-extension/`) that puts the password prompt up at once; GNOME finds it after the next login. Without the extension GNOME's own lock is used, which turns the monitor off for a moment first.
 - **Idioma / Language:** the menu's language, English or Brazilian Portuguese. **Automatic** follows the country of the desktop's regional settings: Portuguese in Brazil, English anywhere else.
 - **Show now:** starts the saver fullscreen, after 1.5 s so that the menu can close first.
 - **Preview in a window:** starts the saver in a window.
@@ -147,7 +152,7 @@ it by hand: `ascii-deep-space-tray`.
 
 ```json
 {
-  "music": true, "volume": 0.6, "hud": false, "fps": 30, "charSize": 1.0, "language": "auto",
+  "music": true, "volume": 0.6, "lockOnExit": false, "hud": false, "fps": 30, "charSize": 1.0, "language": "auto",
   "scene": "random", "randomScenes": ["ringed", "solar", "nebula", "blackhole", "deepspace", "binary"],
   "ringed": { "moons": 2, "meteors": true, "astronaut": true, "dust": true, "nebula": 1.0 },
   "solar": { "belt": true, "comet": true, "meteors": true, "astronaut": true, "dust": true, "nebula": 0.35 },
@@ -161,6 +166,7 @@ it by hand: `ascii-deep-space-tray`.
 | Key | Default | What it does |
 | --- | --- | --- |
 | `music`, `volume` | `true`, `0.6` | ambient soundtrack and its volume (0–1) |
+| `lockOnExit` | `false` | lock the screen when the fullscreen saver ends (not in a window) |
 | `hud` | `false` | status line in the corner (characters, fps) |
 | `fps` | `30` | 30 or 60 frames per second |
 | `charSize` | `1.0` | character size (0.25–2); smaller gives a finer grid and more CPU |
@@ -226,7 +232,7 @@ it by hand: `ascii-deep-space-tray`.
 | `Sources/DeepSpace/Space/Stream.swift` | the gas falling from the giant's tip onto the disc |
 | `Sources/DeepSpace/Space/Circumbinary.swift` | the dust ring and the planet going round both stars |
 | `Sources/DeepSpace/App/` | SDL2 window, renderer (gradient, glow, glyph atlas), settings, music |
-| `Linux/` | idle launcher, tray icon, installer, Debian package script, desktop entries |
+| `Linux/` | idle launcher, tray icon, lock extension for GNOME Shell, installer, Debian package script, desktop entries |
 | `Music/generate.swift` | generates the `Resources/ambient.m4a` soundtrack |
 
 The planets, rings and moons are ray traced in every cell: analytic spheres and
@@ -256,9 +262,9 @@ piece.
 ## Releasing
 
 ```sh
-Linux/build-release.sh 1.0.2              # build/ascii-deep-space_1.0.2_amd64.deb and .sha256
-git tag v1.0.2 && git push origin main v1.0.2
-gh release create v1.0.2 --latest build/ascii-deep-space_1.0.2_amd64.deb*
+Linux/build-release.sh 1.1.1              # build/ascii-deep-space_1.1.1_amd64.deb and .sha256
+git tag v1.1.1 && git push origin main v1.1.1
+gh release create v1.1.1 -R cbandeira/ascii-deep-space --latest build/ascii-deep-space_1.1.1_amd64.deb*
 ```
 
 `Linux/build-release.sh` builds the package in an Ubuntu 24.04 container
@@ -274,9 +280,9 @@ The package links the Swift runtime statically (`--static-swift-stdlib`). On
 on the screen, use `SDL_VIDEODRIVER=offscreen` with `--frame`, `--text` or
 `--bench`.
 
-The local tags `v1.0.2` to `v1.5.0` come from ASCII Reef, the project this one
+The local tags `v1.2.0` to `v1.5.0` come from ASCII Reef, the project this one
 grew from, and were never pushed. Before tagging one of those numbers, move the
-tag: `git tag -f v1.0.2` (the old commits stay in the history).
+tag: `git tag -f v1.2.0` (the old commits stay in the history).
 
 ## License
 

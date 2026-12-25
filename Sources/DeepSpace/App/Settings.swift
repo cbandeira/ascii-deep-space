@@ -9,6 +9,8 @@ enum SceneChoice: String, CaseIterable {
 /// Every key in the file is optional; keys left out keep these defaults.
 struct AppSettings {
     var music = true
+    /// lock the session when the fullscreen saver ends
+    var lockOnExit = false
     var volume: Float = 0.6
     var hud = false
     var scene = SceneChoice.random
@@ -46,6 +48,7 @@ struct AppSettings {
 
     private mutating func apply(_ p: Patch) {
         if let v = p.music { music = v }
+        if let v = p.lockOnExit { lockOnExit = v }
         if let v = p.volume { volume = clampf(v, 0, 1) }
         if let v = p.hud { hud = v }
         if let v = p.scene, let c = SceneChoice(rawValue: v) { scene = c }
@@ -97,6 +100,7 @@ struct AppSettings {
 
     private struct Patch: Decodable {
         var music: Bool?
+        var lockOnExit: Bool?
         var volume: Float?
         var hud: Bool?
         var scene: String?

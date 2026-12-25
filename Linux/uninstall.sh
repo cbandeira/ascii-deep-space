@@ -24,6 +24,10 @@ rm -f "$BIN_DIR/ascii-deep-space" \
       "$UNIT_DIR/$UNIT_NAME"
 rmdir "$DATA_DIR" 2>/dev/null || true
 
+EXT_DIR="$HOME/.local/share/gnome-shell/extensions/ascii-deep-space@cbandeira.github.io"
+rm -f "$EXT_DIR/metadata.json" "$EXT_DIR/extension.js"
+rmdir "$EXT_DIR" 2>/dev/null || true
+
 systemctl --user daemon-reload 2>/dev/null || true
 
 if command -v update-desktop-database >/dev/null 2>&1; then

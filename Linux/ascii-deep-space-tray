@@ -31,6 +31,8 @@ except (ImportError, ValueError):
 
 APP = "ascii-deep-space"
 UNIT = "ascii-deep-space-idle.service"
+# Shell extension that locks straight to the password prompt (see shell-extension/).
+EXTENSION = "ascii-deep-space@cbandeira.github.io"
 # The per-user install (install.sh) wins over the Debian package.
 DATA_DIR = os.path.expanduser("~/.local/share/ascii-deep-space")
 if not os.path.isdir(DATA_DIR):
@@ -83,6 +85,7 @@ STRINGS = {
         "scene_deepspace": "Deep Space",
         "scene_binary": "Binary Stars",
         "music": "Música",
+        "lock": "Pedir senha ao sair",
         "show_now": "Mostrar agora",
         "preview": "Pré-visualizar numa janela",
         "service_on": "Serviço ativo",
@@ -98,6 +101,8 @@ STRINGS = {
         "settings_write_error": "Não consegui gravar settings.json: {e}",
         "start_app_error": "Não consegui iniciar o {app}: {e}",
         "start_service_error": "Não consegui iniciar o serviço: {e}",
+        "lock_relogin": "A senha já será pedida ao sair do protetor. Para ela aparecer na hora, "
+                        "sem o monitor apagar antes, encerre a sessão e entre de novo uma vez.",
         "not_object": "o arquivo precisa conter um objeto JSON",
     },
     "en": {
@@ -120,6 +125,7 @@ STRINGS = {
         "scene_deepspace": "Deep Space",
         "scene_binary": "Binary Stars",
         "music": "Music",
+        "lock": "Ask for password on exit",
         "show_now": "Show now",
         "preview": "Preview in a window",
         "service_on": "Service running",
@@ -133,6 +139,8 @@ STRINGS = {
         "idle_write_error": "Could not write idle.conf: {e}",
         "settings_invalid": "settings.json is not valid: {e}",
         "settings_write_error": "Could not write settings.json: {e}",
+        "lock_relogin": "The password will be asked for when the screensaver ends. For it to come up "
+                        "at once, without the monitor going dark first, log out and in again once.",
         "start_app_error": "Could not start {app}: {e}",
         "start_service_error": "Could not start the service: {e}",
         "not_object": "the file must contain a JSON object",
@@ -287,6 +295,28 @@ def service_active():
     return r.returncode == 0
 
 
+def enable_extension():
+    """Adds the shell extension to the enabled ones. True when the shell is running it."""
+    try:
+        shell = Gio.Settings.new("org.gnome.shell")
+        enabled = shell.get_strv("enabled-extensions")
+        if EXTENSION not in enabled:
+            shell.set_strv("enabled-extensions", enabled + [EXTENSION])
+        disabled = shell.get_strv("disabled-extensions")
+        if EXTENSION in disabled:
+            shell.set_strv("disabled-extensions", [e for e in disabled if e != EXTENSION])
+        Gio.Settings.sync()
+        # The shell finds newly installed extensions only when it starts.
+        proxy = Gio.DBusProxy.new_for_bus_sync(
+            Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, None, "org.gnome.Shell.Extensions",
+            "/org/gnome/Shell/Extensions", "org.gnome.Shell.Extensions", None)
+        info = proxy.call_sync("GetExtensionInfo", GLib.Variant("(s)", (EXTENSION,)),
+                               Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+        return bool(info)
+    except GLib.Error:
+        return False
+
+
 def acquire_lock():
     """Exclusive lock kept for the life of the process. None when another tray holds it."""
     runtime = os.environ.get("XDG_RUNTIME_DIR")
@@ -358,6 +388,10 @@ class Tray:
         self.item_music = Gtk.CheckMenuItem(label=self.tr("music"))
         self.item_music.connect("toggled", self._on_music_toggled)
         self.menu.append(self.item_music)
+
+        self.item_lock = Gtk.CheckMenuItem(label=self.tr("lock"))
+        self.item_lock.connect("toggled", self._on_lock_toggled)
+        self.menu.append(self.item_lock)
 
         language_item = Gtk.MenuItem(label=self.tr("language_menu"))
         language_menu = Gtk.Menu()
@@ -438,12 +472,15 @@ class Tray:
             state["scene"] = scene if scene in dict(SCENE_CHOICES) else "random"
             music = settings.get("music", True)
             state["music"] = music if isinstance(music, bool) else True
+            state["lock"] = settings.get("lockOnExit") is True
             state["language"] = language_setting(settings)
         else:
             # Keep what is shown; the error is reported when the user changes something.
-            prev = self._shown or {"scene": "random", "music": True, "language": "auto"}
+            prev = self._shown or {"scene": "random", "music": True, "lock": False,
+                                   "language": "auto"}
             state["scene"] = prev["scene"]
             state["music"] = prev["music"]
+            state["lock"] = prev["lock"]
             state["language"] = prev["language"]
         state["lang"] = resolve_language(state["language"])
         return state, err
@@ -466,6 +503,7 @@ class Tray:
             self.item_on.set_active(st["idle"] > 0)
             self._show_minutes(st["idle"] if st["idle"] > 0 else st["last"])
             self.item_music.set_active(st["music"])
+            self.item_lock.set_active(st["lock"])
             self.scene_items[st["scene"]].set_active(True)
             self.language_items[st["language"]].set_active(True)
             self.item_status.set_label(self.tr("service_on") if st["service"]
@@ -524,6 +562,14 @@ class Tray:
             return
         self._write_settings("music", item.get_active())
 
+    def _on_lock_toggled(self, item):
+        if self._updating:
+            return
+        wanted = item.get_active()
+        self._write_settings("lockOnExit", wanted)
+        if wanted and self._shown["lock"] and not enable_extension():
+            self._message(self.tr("lock_relogin"), Gtk.MessageType.INFO)
+
     def _write_idle(self, values):
         try:
             update_idle_conf(self.conf_path, values)
@@ -552,8 +598,8 @@ class Tray:
         self._apply(self._shown)
         self._message(text)
 
-    def _message(self, text):
-        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR,
+    def _message(self, text, kind=Gtk.MessageType.ERROR):
+        dialog = Gtk.MessageDialog(message_type=kind,
                                    buttons=Gtk.ButtonsType.OK, text=text)
         dialog.run()
         dialog.destroy()
@@ -625,6 +671,7 @@ def main(argv):
         print(f"last_minutes={st['last']}")
         print(f"scene={st['scene']}")
         print(f"music={str(st['music']).lower()}")
+        print(f"lock_on_exit={str(st['lock']).lower()}")
         print(f"language={st['language']}")
         print(f"resolved_language={st['lang']}")
         print(f"service_active={str(st['service']).lower()}")
