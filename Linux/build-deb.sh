@@ -79,7 +79,7 @@ Version: $VERSION
 Architecture: $ARCH
 Maintainer: cbandeira <cbandeira@users.noreply.github.com>
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.39), libstdc++6, libgcc-s1, libsdl2-2.0-0, libsdl2-ttf-2.0-0, fonts-dejavu-core, libglib2.0-bin, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1
+Depends: libc6 (>= 2.39), libstdc++6, libgcc-s1, libsdl2-2.0-0, libsdl2-ttf-2.0-0, fonts-dejavu-core, libglib2.0-bin, procps, python3, python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1
 Recommends: mpv
 Section: x11
 Priority: optional

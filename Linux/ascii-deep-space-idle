@@ -193,6 +193,22 @@ is_locked() {
         --method org.gnome.ScreenSaver.GetActive
 }
 
+# Succeeds when a fullscreen saver that we did not start is open: "Show now" in the tray menu, or
+# a keyboard shortcut. The process name is cut to 15 characters, and our own scripts share it.
+is_open() {
+    local pid args
+    for pid in $(pgrep -u "$UID" -x ascii-deep-spac); do
+        args=()
+        mapfile -d '' args 2>/dev/null < "/proc/$pid/cmdline"
+        [ "${args[0]:-}" ] && [ "${args[0]##*/}" = ascii-deep-space ] || continue
+        case " ${args[*]} " in
+            *" --window "*|*" --text "*|*" --frame "*|*" --bench "*) continue ;;
+        esac
+        return 0
+    done
+    return 1
+}
+
 # Prints the applications that inhibit idling, for the log.
 inhibitors() {
     local path flags app names=""
@@ -328,6 +344,8 @@ while :; do
             held_back "the screen is locked"
         elif is_inhibited; then
             held_back "inhibited by $(inhibitors)"
+        elif is_open; then
+            held_back "a saver is already open"
         else
             run_saver
             armed=0
