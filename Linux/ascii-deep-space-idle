@@ -16,6 +16,10 @@ ASCII_DEEP_SPACE_BIN=""
 ASCII_DEEP_SPACE_ARGS=""
 PID=""
 IDLE=0
+RAW_IDLE=0           # what Mutter said last, in ms
+IDLE_BASE=0          # idle time before the last change of power source, in ms
+ON_BATTERY=""
+POWER_CHANGED=0      # reads left in which a drop is put down to the power source
 IDLE_ERR_LOGGED=""
 LAST_LOAD=0
 CONF_MTIME=""
@@ -55,7 +59,20 @@ load_config() {
     fi
 }
 
+# Notes a change between battery and mains. Without UPower there is none to note.
+read_power() {
+    local out
+    [ "$POWER_CHANGED" -eq 0 ] || POWER_CHANGED=$((POWER_CHANGED - 1))
+    out=$(gdbus call --system --dest org.freedesktop.UPower \
+        --object-path /org/freedesktop/UPower \
+        --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower OnBattery 2>/dev/null) || return 0
+    [ -z "$ON_BATTERY" ] || [ "$out" = "$ON_BATTERY" ] || POWER_CHANGED=2
+    ON_BATTERY=$out
+}
+
 # Sets IDLE to the idle time in milliseconds. Treats a failed read as 0.
+# Mutter also starts from 0 when the power source changes (a charger on a smart plug
+# does that with nobody there), so the time before such a change is added back.
 read_idle() {
     local out
     out=$(gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
@@ -72,7 +89,18 @@ read_idle() {
         fi
         out=0
     fi
-    IDLE=$out
+    read_power           # after the idle time: a reset in it is then already explained
+    if [ "$out" -lt "$RAW_IDLE" ]; then
+        if [ "$POWER_CHANGED" -gt 0 ]; then
+            IDLE_BASE=$IDLE
+            POWER_CHANGED=0
+            echo "ascii-deep-space-idle: power source changed after $((IDLE / 1000)) s idle, not input"
+        else
+            IDLE_BASE=0
+        fi
+    fi
+    RAW_IDLE=$out
+    IDLE=$((IDLE_BASE + out))
 }
 
 # Succeeds when a gdbus call prints (true,).

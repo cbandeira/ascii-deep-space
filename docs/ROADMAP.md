@@ -31,6 +31,8 @@ is reviewed and approved before the next one starts.
 - 1.1.0: an option to ask for the password when the saver ends, with a GNOME
   Shell extension that puts the prompt up at once; the idle launcher logs why it
   did not start the saver.
+- 1.1.1: a change between battery and mains no longer counts as input, so it does
+  not close the saver.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 

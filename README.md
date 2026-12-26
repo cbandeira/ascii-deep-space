@@ -42,7 +42,7 @@ Download the `.deb` from the
 and install it:
 
 ```sh
-sudo apt install ./ascii-deep-space_1.1.0_amd64.deb
+sudo apt install ./ascii-deep-space_1.1.1_amd64.deb
 ```
 
 It installs the program in `/usr/bin`, the music and icons in
@@ -53,7 +53,7 @@ again to start the service and the tray icon. To remove it:
 `sudo apt remove ascii-deep-space` (your settings are kept).
 
 To build the package yourself, with the build requirements below:
-`Linux/build-deb.sh 1.1.0`, which writes it to `build/`. A package built this
+`Linux/build-deb.sh 1.1.1`, which writes it to `build/`. A package built this
 way only runs on the same Ubuntu release or a newer one; for a release, see
 [Releasing](#releasing).
 
@@ -112,6 +112,10 @@ GNOME on Wayland does not accept third-party screensavers. The
 - **idle time:** it asks GNOME over D-Bus (`org.gnome.Mutter.IdleMonitor`) how long nobody has touched the computer;
 - **start:** it starts the saver after `IDLE_MINUTES`, unless a video is playing or the screen is locked;
 - **stop:** it closes the saver on any input.
+
+GNOME also resets its idle time when the computer switches between battery and
+mains. The launcher does not count that as input, so a charger on a smart plug
+or a power cut neither closes the saver nor delays it.
 
 Configuration in `~/.config/ascii-deep-space/idle.conf`, read again as soon as
 it changes:
