@@ -16,10 +16,14 @@ ASCII_DEEP_SPACE_BIN=""
 ASCII_DEEP_SPACE_ARGS=""
 PID=""
 IDLE=0
-RAW_IDLE=0           # what Mutter said last, in ms
-IDLE_BASE=0          # idle time before the last change of power source, in ms
-ON_BATTERY=""
-POWER_CHANGED=0      # reads left in which a drop is put down to the power source
+LAST_INPUT=0         # when somebody last touched the computer; times are ms since boot
+LAST_RESET=0         # when Mutter's idle time last started from 0
+NOT_INPUT=0          # when something else than input last made it do so
+NOT_INPUT_WHAT=""
+INHIBITED_SINCE=""   # when an application began to inhibit idling, empty when none does
+SHORT_INHIBIT=10000  # an inhibitor held for less, in ms, is not somebody watching something
+SAME_TIME=700        # two times this close, in ms, are the same event
+WATCHERS=()
 IDLE_ERR_LOGGED=""
 LAST_LOAD=0
 CONF_MTIME=""
@@ -59,22 +63,73 @@ load_config() {
     fi
 }
 
-# Notes a change between battery and mains. Without UPower there is none to note.
-read_power() {
-    local out
-    [ "$POWER_CHANGED" -eq 0 ] || POWER_CHANGED=$((POWER_CHANGED - 1))
-    out=$(gdbus call --system --dest org.freedesktop.UPower \
-        --object-path /org/freedesktop/UPower \
-        --method org.freedesktop.DBus.Properties.Get org.freedesktop.UPower OnBattery 2>/dev/null) || return 0
-    [ -z "$ON_BATTERY" ] || [ "$out" = "$ON_BATTERY" ] || POWER_CHANGED=2
-    ON_BATTERY=$out
+# Sets NOW to the milliseconds since boot. Not the wall clock, which can jump.
+read_now() {
+    local up
+    read -r up _ < /proc/uptime
+    NOW=$((10#${up/./} * 10))
 }
 
-# Sets IDLE to the idle time in milliseconds. Treats a failed read as 0.
-# Mutter also starts from 0 when the power source changes (a charger on a smart plug
-# does that with nobody there), so the time before such a change is added back.
+# Prints the signals of one D-Bus object, each with the time it came.
+watch_signals() {
+    local line
+    exec 4< <(exec gdbus monitor "$@" 2>/dev/null)
+    # shellcheck disable=SC2064
+    trap "kill $! 2>/dev/null; exit 0" TERM
+    while read -r -u 4 line; do
+        case "$line" in
+            *"'OnBattery'"*|*"'InhibitedActions'"*) read_now; echo "$NOW $line" ;;
+        esac
+    done
+}
+
+# Mutter's idle time also starts from 0 with nobody there: when the power source changes
+# (a charger on a smart plug) and when what applications inhibit changes (a screenshot by
+# the Claude app inhibits idling for an instant). These watchers tell when that was.
+start_watchers() {
+    exec {POWER_FD}< <(watch_signals --system --dest org.freedesktop.UPower \
+        --object-path /org/freedesktop/UPower)
+    WATCHERS+=($!)
+    exec {INHIBIT_FD}< <(watch_signals --session --dest org.gnome.SessionManager \
+        --object-path /org/gnome/SessionManager)
+    WATCHERS+=($!)
+    ! is_inhibited || INHIBITED_SINCE=0
+}
+
+# Takes in what the watchers saw since the last time.
+read_signals() {
+    local at line flags
+    while read -r -t 0.01 -u "$POWER_FD" at line; do
+        NOT_INPUT=$at
+        NOT_INPUT_WHAT="power source changed"
+    done
+    while read -r -t 0.01 -u "$INHIBIT_FD" at line; do
+        flags=${line#*"'InhibitedActions': <"}
+        flags=${flags#uint32 }
+        flags=${flags%%>*}
+        case "$flags" in ''|*[!0-9]*) continue ;; esac
+        if [ $((flags & 8)) -ne 0 ]; then
+            [ -n "$INHIBITED_SINCE" ] || INHIBITED_SINCE=$at
+            continue
+        fi
+        # The end of a video counts as input: the wait for the saver starts there.
+        if [ -z "$INHIBITED_SINCE" ] || [ $((at - INHIBITED_SINCE)) -lt "$SHORT_INHIBIT" ]; then
+            NOT_INPUT=$at
+            NOT_INPUT_WHAT="an application inhibited idling for a moment"
+        fi
+        INHIBITED_SINCE=""
+    done
+}
+
+# Succeeds when the time in $1 is that of the last signal that is not input.
+is_not_input() {
+    local d=$(($1 - NOT_INPUT))
+    [ "${d#-}" -lt "$SAME_TIME" ]
+}
+
+# Sets IDLE to the milliseconds since the last input. Treats a failed read as input.
 read_idle() {
-    local out
+    local out reset
     out=$(gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
         --object-path /org/gnome/Mutter/IdleMonitor/Core \
         --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null) || out=""
@@ -89,18 +144,24 @@ read_idle() {
         fi
         out=0
     fi
-    read_power           # after the idle time: a reset in it is then already explained
-    if [ "$out" -lt "$RAW_IDLE" ]; then
-        if [ "$POWER_CHANGED" -gt 0 ]; then
-            IDLE_BASE=$IDLE
-            POWER_CHANGED=0
-            echo "ascii-deep-space-idle: power source changed after $((IDLE / 1000)) s idle, not input"
+    read_now
+    reset=$((NOW - out))
+    read_signals
+    if [ $((reset - LAST_RESET)) -gt 100 ]; then
+        # A signal of this very moment may still be on its way.
+        if [ "$out" -lt 300 ] && ! is_not_input "$reset"; then
+            sleep 0.3
+            read_signals
+        fi
+        if [ "$LAST_INPUT" -gt 0 ] && is_not_input "$reset"; then
+            [ $((reset - LAST_INPUT)) -lt 30000 ] || echo \
+                "ascii-deep-space-idle: not input after $(((reset - LAST_INPUT) / 1000)) s idle: $NOT_INPUT_WHAT"
         else
-            IDLE_BASE=0
+            LAST_INPUT=$reset
         fi
     fi
-    RAW_IDLE=$out
-    IDLE=$((IDLE_BASE + out))
+    LAST_RESET=$reset
+    IDLE=$((NOW - LAST_INPUT))
 }
 
 # Succeeds when a gdbus call prints (true,).
@@ -224,6 +285,7 @@ run_saver() {
 }
 
 cleanup() {
+    [ ${#WATCHERS[@]} -eq 0 ] || kill "${WATCHERS[@]}" 2>/dev/null
     if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
         kill -TERM "$PID" 2>/dev/null
         wait "$PID" 2>/dev/null
@@ -235,6 +297,7 @@ trap cleanup TERM INT
 
 echo "ascii-deep-space-idle: started"
 load_config
+start_watchers
 
 while :; do
     mtime=$(stat -c %Y "$CONF" 2>/dev/null) || mtime=""

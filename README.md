@@ -42,7 +42,7 @@ Download the `.deb` from the
 and install it:
 
 ```sh
-sudo apt install ./ascii-deep-space_1.1.1_amd64.deb
+sudo apt install ./ascii-deep-space_1.1.2_amd64.deb
 ```
 
 It installs the program in `/usr/bin`, the music and icons in
@@ -53,7 +53,7 @@ again to start the service and the tray icon. To remove it:
 `sudo apt remove ascii-deep-space` (your settings are kept).
 
 To build the package yourself, with the build requirements below:
-`Linux/build-deb.sh 1.1.1`, which writes it to `build/`. A package built this
+`Linux/build-deb.sh 1.1.2`, which writes it to `build/`. A package built this
 way only runs on the same Ubuntu release or a newer one; for a release, see
 [Releasing](#releasing).
 
@@ -113,9 +113,12 @@ GNOME on Wayland does not accept third-party screensavers. The
 - **start:** it starts the saver after `IDLE_MINUTES`, unless a video is playing or the screen is locked;
 - **stop:** it closes the saver on any input.
 
-GNOME also resets its idle time when the computer switches between battery and
-mains. The launcher does not count that as input, so a charger on a smart plug
-or a power cut neither closes the saver nor delays it.
+GNOME also starts its idle time again with nobody there, and the launcher does
+not count these as input, so they neither close the saver nor delay it:
+- the computer switches between battery and mains (a charger on a smart plug, a power cut);
+- an application inhibits idling for less than 10 seconds (the Claude desktop app does so for each screenshot of its built-in browser).
+
+After a longer inhibition, such as a video, the wait starts again when it ends.
 
 Configuration in `~/.config/ascii-deep-space/idle.conf`, read again as soon as
 it changes:
@@ -266,9 +269,9 @@ piece.
 ## Releasing
 
 ```sh
-Linux/build-release.sh 1.1.1              # build/ascii-deep-space_1.1.1_amd64.deb and .sha256
-git tag v1.1.1 && git push origin main v1.1.1
-gh release create v1.1.1 -R cbandeira/ascii-deep-space --latest build/ascii-deep-space_1.1.1_amd64.deb*
+Linux/build-release.sh 1.1.2              # build/ascii-deep-space_1.1.2_amd64.deb and .sha256
+git tag v1.1.2 && git push origin main v1.1.2
+gh release create v1.1.2 -R cbandeira/ascii-deep-space --latest build/ascii-deep-space_1.1.2_amd64.deb*
 ```
 
 `Linux/build-release.sh` builds the package in an Ubuntu 24.04 container

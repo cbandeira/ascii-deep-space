@@ -33,6 +33,8 @@ is reviewed and approved before the next one starts.
   did not start the saver.
 - 1.1.1: a change between battery and mains no longer counts as input, so it does
   not close the saver.
+- 1.1.2: neither does an application that inhibits idling for a moment, which
+  closed the saver or kept it from starting.
 - The idle launcher (GNOME on Wayland), the installer, the procedural soundtrack
   and the tray icon with its menu in English or Brazilian Portuguese.
 
